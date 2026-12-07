@@ -26,9 +26,12 @@
   recipients (comma-separated `mail_to`).
 - New optional `verify_cert` option in the `[misp]` section.
 - The private RSA key is now created with 0600 permissions.
+- Updated the pre-commit hooks.
 
 ### Fix
 
+- The wheel did not contain the `bin` package and the `conf` module, so the
+  `pyhids` command installed with pip/pipx could not start.
 - `pyhids --version`, `--config` and `--help` no longer need a configuration
   file, and no longer exit with an error code.
 - The database signature is now verified on the very same bytes which are

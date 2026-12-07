@@ -49,14 +49,19 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+# "bin" and "conf.py" are needed at run time: they must be in the wheel.
+packages = [
+    { include = "pyhids" },
+    { include = "bin" },
+    { include = "conf.py" },
 ]
 include = [
     "README.md",
     "NEWS.md",
     "COPYING",
-    "conf.py",
-    "bin/*",
 ]
 
 
