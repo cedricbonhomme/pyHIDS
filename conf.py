@@ -8,17 +8,28 @@ import shlex
 
 # load the configuration
 config = configparser.ConfigParser()
-CONFIG_FILE = os.environ.get("PYHIDS_CONFIG", "./conf.cfg")
+CONFIG_FILE = os.path.abspath(
+    os.path.expanduser(os.environ.get("PYHIDS_CONFIG", "./conf.cfg"))
+)
 try:
     with open(CONFIG_FILE) as f:
         config.read_file(f)
 except OSError as exc:
     raise SystemExit(f"Unable to read the configuration file {CONFIG_FILE!r}: {exc}")
 
-BASE_PATH = os.path.abspath(".")
-PATH = config.get("main", "path")
-if not PATH:
-    PATH = os.path.join(BASE_PATH, "var")
+# Relative paths of the configuration are relative to the folder of the
+# configuration file (not to the current folder, which depends on how pyHIDS
+# is launched: shell, cron...).
+BASE_PATH = os.path.dirname(CONFIG_FILE)
+
+
+def resolve_path(path: str) -> str:
+    """Return the absolute path ("~" expanded, relative to BASE_PATH).
+    Absolute paths are returned unchanged."""
+    return os.path.join(BASE_PATH, os.path.expanduser(path))
+
+
+PATH = resolve_path(config.get("main", "path") or "var")
 os.makedirs(PATH, exist_ok=True)
 
 IRC_ENABLED = config.getboolean("irc", "enabled")
@@ -48,17 +59,17 @@ MISP_URL = config.get("misp", "root_url")
 MISP_KEY = config.get("misp", "key")
 MISP_VERIFY_CERT = config.getboolean("misp", "verify_cert", fallback=True)
 
-YARA_RULES = config.get("yara", "rules")
+YARA_RULES = resolve_path(config.get("yara", "rules"))
 os.makedirs(YARA_RULES, exist_ok=True)
 
-BLOOM_LOCATION = config.get("bloom", "location")
+BLOOM_LOCATION = resolve_path(config.get("bloom", "location"))
 BLOOM_CAPACITY = config.getint("bloom", "capacity")
 BLOOM_FALSE_POSITIVE_PROBABILITY = config.getfloat(
     "bloom", "false_positive_probability"
 )
 os.makedirs(BLOOM_LOCATION, exist_ok=True)
 
-CUCKOO_LOCATION = config.get("cuckoo", "location")
+CUCKOO_LOCATION = resolve_path(config.get("cuckoo", "location"))
 CUCKOO_CAPACITY = config.getint("cuckoo", "capacity")
 CUCKOO_ERROR_RATE = config.getfloat("cuckoo", "error_rate")
 os.makedirs(CUCKOO_LOCATION, exist_ok=True)
@@ -77,7 +88,7 @@ PUBLIC_KEY = os.path.join(PATH, "pyhids_rsa.pub")
 
 # specific files to scan :
 SPECIFIC_FILES_TO_SCAN: list[str] = [
-    current_file for _, current_file in config.items("files")
+    resolve_path(current_file) for _, current_file in config.items("files")
 ]
 
 # rules to scan folders: "<regular expression> <folder>"
@@ -85,7 +96,7 @@ SPECIFIC_FILES_TO_SCAN: list[str] = [
 FOLDER_RULES: list[tuple[str, str]] = []
 for _, rule in config.items("rules"):
     pattern, folder = rule.rsplit(maxsplit=1)
-    FOLDER_RULES.append((pattern, folder))
+    FOLDER_RULES.append((pattern, resolve_path(folder)))
 
 # Output of commands (parsed like a shell would, but never run via a shell):
 COMMANDS: list[tuple[str, ...]] = [

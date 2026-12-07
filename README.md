@@ -49,6 +49,10 @@ With this file you can configure:
 - the regular expressions to specify files to scan in a folder;
 - the command's output to check.
 
+Relative paths in the configuration file are relative to the folder of the
+configuration file. With the example above, the data of pyHIDS (database,
+keys, logs) are stored in `~/.pyHIDS/var/`.
+
 
 ### Usage
 

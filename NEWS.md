@@ -29,6 +29,13 @@
 
 ### Changes
 
+- Relative paths in the configuration file (`path`, `rules`, `location`,
+  monitored files and folders) are now relative to the folder of the
+  configuration file, instead of the current folder (which depends on how
+  pyHIDS is launched, e.g. by cron). `~` is expanded.
+  **Upgrade note:** with `path = var/` and `PYHIDS_CONFIG=~/.pyHIDS/conf.cfg`,
+  the data are now in `~/.pyHIDS/var/`. Move your existing `var` folder there,
+  or set an absolute `path`.
 - `pyhids run` now returns exit code 1 when warnings or errors are raised
   (useful for cron jobs and monitoring).
 - Files and commands are checked with a bounded thread pool instead of one
