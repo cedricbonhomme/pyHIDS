@@ -1,9 +1,12 @@
 import hashlib
 import os
 import pickle
+import re
+import stat
 import subprocess
 import sys
 from contextlib import contextmanager
+from typing import Any
 
 from cuckoo.filter import CuckooFilter  # type: ignore
 from flor import BloomFilter  # type: ignore
@@ -26,6 +29,53 @@ def opened_w_error(filename: str, mode: str = "r"):
             yield f, None
         finally:
             f.close()
+
+
+def search_files(motif: str, root_path: str) -> list[str]:
+    """
+    Return a list of files.
+
+    Search for file names containing 'motif' that
+    aren't symbolic links.
+    """
+    regex = re.compile(motif)
+    result = []
+    for path, _dirs, files in os.walk(root_path):
+        for f in files:
+            full_path = os.path.join(path, f)
+            if regex.search(f) and not os.path.islink(full_path):
+                result.append(full_path)
+    return result
+
+
+def file_metadata(path: str) -> dict[str, Any]:
+    """Return the metadata of a file (without following symbolic links):
+    its type and permissions (including setuid/setgid/sticky bits), its owner
+    and group, and the target if it is a symbolic link.
+
+    Raises OSError if the file does not exist.
+    """
+    st = os.lstat(path)
+    metadata: dict[str, Any] = {"mode": st.st_mode, "uid": st.st_uid, "gid": st.st_gid}
+    if stat.S_ISLNK(st.st_mode):
+        metadata["link"] = os.readlink(path)
+    return metadata
+
+
+def describe_metadata_changes(
+    expected: dict[str, Any], current: dict[str, Any]
+) -> list[str]:
+    """Return a human readable list of the differences between two metadata."""
+    changes = []
+    if expected.get("mode") != current.get("mode"):
+        old = stat.filemode(expected["mode"]) if "mode" in expected else "?"
+        changes.append(f"mode {old} -> {stat.filemode(current['mode'])}")
+    for key in ("uid", "gid"):
+        if expected.get(key) != current.get(key):
+            changes.append(f"{key} {expected.get(key)} -> {current.get(key)}")
+    if expected.get("link") != current.get("link"):
+        changes.append(f"link {expected.get('link')} -> {current.get('link')}")
+    return changes
 
 
 def hash_file(path: str) -> str:

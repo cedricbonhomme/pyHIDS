@@ -5,6 +5,17 @@
 
 ### Security
 
+- New files in the monitored folders are now detected: `pyhids run` rescans
+  the folders of the rules and reports the files which are not in the
+  database. The rules are stored (and signed) with the database, so removing
+  a rule from the configuration file does not hide a new file.
+- The metadata of the files are now checked: type (e.g. a file replaced by a
+  symbolic link), permissions (including setuid/setgid bits), owner and group.
+- Removed files are now reported as warnings (instead of errors).
+- The database format version is now 3. Databases in format version 2 are
+  still read, but without the checks above: regenerate them with
+  `pyhids gen-base`.
+
 - The database is now stored as JSON and the RSA keys in PEM format instead
   of `pickle`, which allowed code execution through a forged database or key.
   Legacy files are still read with a restricted unpickler (only plain data

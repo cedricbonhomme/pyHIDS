@@ -1,7 +1,5 @@
 #! /usr/bin/env python
 
-import os
-import re
 import subprocess
 
 import rsa
@@ -10,38 +8,26 @@ import conf
 from pyhids import storage, utils
 
 
-def search_files(motif: str, root_path: str) -> list[str]:
-    """
-    Return a list of files.
-
-    Search for file names containing 'motif' that
-    aren't symbolic links.
-    """
-    regex = re.compile(motif)
-    result = []
-    for path, _dirs, files in os.walk(root_path):
-        for f in files:
-            full_path = os.path.join(path, f)
-            if regex.search(f) and not os.path.islink(full_path):
-                result.append(full_path)
-    return result
-
-
 def main(sign_database: bool = False):
-    database: storage.Database = {"files": {}, "commands": {}}
+    database = storage.new_database()
+    # the rules are stored (and signed) with the database, so that "run" can
+    # detect new files even if the configuration file has been modified
+    database["rules"] = list(conf.FOLDER_RULES)
 
     # load the specific files to scan (copy: the configuration must not be modified)
     list_of_files = list(conf.SPECIFIC_FILES_TO_SCAN)
 
     # adding the folders with rules to scan :
     for pattern, folder in conf.FOLDER_RULES:
-        list_of_files.extend(search_files(pattern, folder))
+        list_of_files.extend(utils.search_files(pattern, folder))
 
     print("Generating database…")
     # Compute the hash values of each files
     for a_file in dict.fromkeys(list_of_files):  # removes duplicates, keeps order
         try:
+            metadata = utils.file_metadata(a_file)
             database["files"][a_file] = utils.hash_file(a_file)
+            database["metadata"][a_file] = metadata
         except OSError as e:
             print(a_file, ":", e)
 

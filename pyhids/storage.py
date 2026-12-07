@@ -18,12 +18,25 @@ from typing import Any
 
 import rsa
 
-DATABASE_FORMAT_VERSION = 2
+DATABASE_FORMAT_VERSION = 3
+# Formats which can still be read. Version 2 has no metadata and no rules.
+SUPPORTED_DATABASE_VERSIONS = (2, 3)
 
 # Whether to warn when a legacy file is read (disabled by "pyhids migrate").
 warn_legacy = True
 
-Database = dict[str, dict[Any, str]]
+# In memory, a database is a dictionary with the keys:
+# - "files": {path: sha1}
+# - "commands": {(arg0, arg1, ...): sha1}
+# - "metadata": {path: {"mode": int, "uid": int, "gid": int[, "link": str]}}
+#   (empty for databases generated before the format version 3)
+# - "rules": [(pattern, folder), ...] used to build the database, or None
+#   if unknown (databases generated before the format version 3)
+Database = dict[str, Any]
+
+
+def new_database() -> Database:
+    return {"files": {}, "commands": {}, "metadata": {}, "rules": []}
 
 
 class LegacyFormatError(ValueError):
@@ -101,6 +114,12 @@ def dump_database(database: Database) -> bytes:
         "commands": {
             shlex.join(command): sha1 for command, sha1 in database["commands"].items()
         },
+        "metadata": database["metadata"],
+        "rules": (
+            None
+            if database["rules"] is None
+            else [list(rule) for rule in database["rules"]]
+        ),
     }
     return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
@@ -118,18 +137,23 @@ def parse_database(data: bytes) -> Database:
                 tuple(command): sha1
                 for command, sha1 in database.get("commands", {}).items()
             },
+            "metadata": {},
+            "rules": None,
         }
 
     document = json.loads(data)
     version = document.get("version")
-    if version != DATABASE_FORMAT_VERSION:
+    if version not in SUPPORTED_DATABASE_VERSIONS:
         raise ValueError(f"unsupported database format version: {version!r}")
+    rules = document.get("rules")
     return {
         "files": dict(document["files"]),
         "commands": {
             tuple(shlex.split(command)): sha1
             for command, sha1 in document["commands"].items()
         },
+        "metadata": dict(document.get("metadata", {})),
+        "rules": None if rules is None else [tuple(rule) for rule in rules],
     }
 
 

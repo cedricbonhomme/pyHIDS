@@ -11,7 +11,9 @@ Python >= 3.11 is required.
 
 ### Features
 
-* checks the integrity of system's files with a list of rules;
+* checks the integrity of system's files with a list of rules: content,
+  type, permissions (setuid/setgid bits included), owner and group;
+* detects new and removed files in the monitored folders;
 * checks the output of commands (*iptables*, etc.);
 * possibility to use RSA to sign to check the integrity of its database;
 * alerts are written in the logs of the system;
@@ -84,6 +86,9 @@ Change a monitored file and relaunch the program:
 $ pyhids run
 Verifying the integrity of the files…
 [12/10/23 14:41:51] [warning] /bin/cifsdd changed.
+[12/10/23 14:41:51] [warning] /bin/ping metadata changed: mode -rwxr-xr-x -> -rwsr-xr-x.
+[12/10/23 14:41:51] [warning] /bin/sshd2 is a new file.
+[12/10/23 14:41:51] [warning] /etc/apt/sources.list has been removed.
 ```
 
 The program warns that the file has changed. When this happens, a warning is
@@ -155,6 +160,12 @@ Signing the database in var/database.sig
 ```
 
 If the database is signed, its signature is checked before the conversion.
+
+The migration keeps the existing hashes but can not add the metadata of the
+files (permissions, owner) nor the rules used to detect new files, since they
+must come from a trusted state of the system. Once you are confident the
+system is sane, regenerate the database with `pyhids gen-base --sign` to
+enable these checks.
 
 
 ### Other features

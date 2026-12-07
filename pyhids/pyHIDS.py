@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from email.mime.text import MIMEText
-from typing import TextIO
+from typing import Any, TextIO
 
 import rsa
 
@@ -57,24 +57,65 @@ def error(message: str) -> None:
     log(message, True)
 
 
-def compare_file_hash(target_file: str, expected_hash: str, verbose: bool = False):
+def compare_file_hash(
+    target_file: str,
+    expected_hash: str,
+    expected_metadata: dict[str, Any] | None = None,
+    verbose: bool = False,
+):
     """
-    Compare 2 hash values.
+    Compare the hash value and the metadata (type, permissions, owner)
+    of the target file with the expected values.
+    """
+    try:
+        current_metadata = utils.file_metadata(target_file)
+    except FileNotFoundError:
+        alert(f"{now()} [warning] {target_file} has been removed.")
+        return
+    except OSError as e:
+        error(f"{now()} [error] {target_file} can not be read: {e}")
+        return
 
-    Compare the hash value of the target file
-    with the expected hash value.
-    """
+    ok = True
+    if expected_metadata is not None:
+        changes = utils.describe_metadata_changes(expected_metadata, current_metadata)
+        if changes:
+            ok = False
+            alert(
+                f"{now()} [warning] {target_file} metadata changed: "
+                + ", ".join(changes)
+                + "."
+            )
+
     try:
         hashed_data = utils.hash_file(target_file)
     except OSError as e:
         error(f"{now()} [error] {target_file} can not be read: {e}")
         return
 
-    if hashed_data == expected_hash:
+    if hashed_data != expected_hash:
+        ok = False
+        alert(f"{now()} [warning] {target_file} changed.")
+
+    if ok:
         # no changes, just write a notice in the log file
         log(f"{now()} [notice] {target_file} ok", verbose)
-    else:
-        alert(f"{now()} [warning] {target_file} changed.")
+
+
+def check_new_files(base: storage.Database) -> None:
+    """Report the files matching the rules of the database which are not in
+    the database (new files in the monitored folders)."""
+    if base["rules"] is None:
+        log(
+            f"{now()} [notice] the database has no rules: new files can not be "
+            "detected. Regenerate the database with 'pyhids gen-base'.",
+            True,
+        )
+        return
+    for pattern, folder in base["rules"]:
+        for path in utils.search_files(pattern, folder):
+            if path not in base["files"]:
+                alert(f"{now()} [warning] {path} is a new file.")
 
 
 def compare_command_hash(
@@ -196,13 +237,40 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
     try:
         log(f"{now()} HIDS starting.")
 
+        if not base["metadata"]:
+            log(
+                f"{now()} [notice] the database has no metadata: permissions and "
+                "owners are not checked. Regenerate the database with "
+                "'pyhids gen-base'.",
+                True,
+            )
+
         with ThreadPoolExecutor() as executor:
+            # Look for new files in the monitored folders
+            futures = [executor.submit(check_new_files, base)]
             # Check the integrity of monitored files
             for file, expected_hash in base["files"].items():
-                executor.submit(compare_file_hash, file, expected_hash, verbose)
+                futures.append(
+                    executor.submit(
+                        compare_file_hash,
+                        file,
+                        expected_hash,
+                        base["metadata"].get(file),
+                        verbose,
+                    )
+                )
             # Check the integrity of commands output
             for command, expected_hash in base["commands"].items():
-                executor.submit(compare_command_hash, command, expected_hash, verbose)
+                futures.append(
+                    executor.submit(
+                        compare_command_hash, command, expected_hash, verbose
+                    )
+                )
+
+        # an unexpected exception in a check must not go unnoticed
+        for future in futures:
+            if (exc := future.exception()) is not None:
+                error(f"{now()} [error] unexpected error during a check: {exc!r}")
 
         local_time = now()
         log(f"{local_time} Error(s) : {counters['error']}", True)
