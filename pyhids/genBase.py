@@ -4,22 +4,21 @@ import subprocess
 
 import rsa
 
-import conf
-from pyhids import storage, utils
+from pyhids import config, storage, utils
 
 
 def main(sign_database: bool = False):
     database = storage.new_database()
     # the rules are stored (and signed) with the database, so that "run" can
     # detect new files even if the configuration file has been modified
-    database["rules"] = list(conf.FOLDER_RULES)
+    database["rules"] = list(config.FOLDER_RULES)
 
     # load the specific files to scan (copy: the configuration must not be modified)
-    list_of_files = list(conf.SPECIFIC_FILES_TO_SCAN)
+    list_of_files = list(config.SPECIFIC_FILES_TO_SCAN)
 
     # adding the folders with rules to scan :
     links = []
-    for pattern, folder in conf.FOLDER_RULES:
+    for pattern, folder in config.FOLDER_RULES:
         files, folder_links = utils.search_files(
             pattern, folder, on_error=lambda e: print(e.filename, ":", e)
         )
@@ -44,14 +43,14 @@ def main(sign_database: bool = False):
             print(link, ":", e)
 
     # Compute the hash values of each commands
-    for command in conf.COMMANDS:
+    for command in config.COMMANDS:
         try:
             database["commands"][command] = utils.hash_command_output(command)
         except (OSError, subprocess.TimeoutExpired) as e:
             print(" ".join(command), ":", e)
 
     serialized_database = storage.dump_database(database)
-    storage.write_file_atomic(conf.DATABASE, serialized_database)
+    storage.write_file_atomic(config.DATABASE, serialized_database)
 
     print(len(database["files"]), "files in the database.")
     print(
@@ -66,10 +65,10 @@ def main(sign_database: bool = False):
 
 def sign(serialized_database: bytes) -> None:
     """Sign the serialized database with the private key."""
-    print(f"Signing the database in {conf.DATABASE_SIG}")
-    private_key = storage.parse_private_key(utils.read_bytes(conf.PRIVATE_KEY))
+    print(f"Signing the database in {config.DATABASE_SIG}")
+    private_key = storage.parse_private_key(utils.read_bytes(config.PRIVATE_KEY))
     signature = rsa.sign(serialized_database, private_key, "SHA-256")
-    storage.write_file_atomic(conf.DATABASE_SIG, signature)
+    storage.write_file_atomic(config.DATABASE_SIG, signature)
 
 
 if __name__ == "__main__":

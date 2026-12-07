@@ -32,6 +32,9 @@
 
 ### Changes
 
+- The `conf` module and the `bin` package are now `pyhids.config` and
+  `pyhids.cli`: pyHIDS no longer installs generic top-level modules which
+  could conflict with other packages. The command is still `pyhids`.
 - Relative paths in the configuration file (`path`, `rules`, `location`,
   monitored files and folders) are now relative to the folder of the
   configuration file, instead of the current folder (which depends on how

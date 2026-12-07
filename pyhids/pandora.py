@@ -6,17 +6,16 @@ import sys
 
 import pypandora
 
-import conf
-from pyhids import utils
+from pyhids import config, utils
 
 
 def main() -> None:
     base = utils.load_base()
-    pandora = pypandora.PyPandora(root_url=conf.PANDORA_URL)
+    pandora = pypandora.PyPandora(root_url=config.PANDORA_URL)
     try:
-        api_key = pandora.get_apikey(conf.PANDORA_USERNAME, conf.PANDORA_PASSWORD)
+        api_key = pandora.get_apikey(config.PANDORA_USERNAME, config.PANDORA_PASSWORD)
         pandora.init_apikey(
-            conf.PANDORA_USERNAME, conf.PANDORA_PASSWORD, api_key["authkey"]
+            config.PANDORA_USERNAME, config.PANDORA_PASSWORD, api_key["authkey"]
         )
     except Exception as e:
         sys.exit(f"Unable to initialize the API key:\n{e}")

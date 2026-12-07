@@ -7,15 +7,14 @@ import sys
 
 from pymisp import PyMISP
 
-import conf
-from pyhids import utils
+from pyhids import config, utils
 
 logging.getLogger("pymisp").setLevel(logging.CRITICAL)
 
 
 def main(return_format: str = "json", pythonify: bool = False) -> None:
     try:
-        misp = PyMISP(conf.MISP_URL, conf.MISP_KEY, conf.MISP_VERIFY_CERT)
+        misp = PyMISP(config.MISP_URL, config.MISP_KEY, config.MISP_VERIFY_CERT)
     except Exception as e:
         sys.exit(f"Unable to instantiate PyMISP object:\n{e}")
 

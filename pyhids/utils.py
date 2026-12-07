@@ -12,8 +12,7 @@ from typing import Any
 from cuckoo.filter import CuckooFilter  # type: ignore
 from flor import BloomFilter  # type: ignore
 
-import conf
-from pyhids import storage
+from pyhids import config, storage
 
 # Maximum time (in seconds) a monitored command is allowed to run.
 COMMAND_TIMEOUT = 60
@@ -139,11 +138,11 @@ def load_base(data: bytes | None = None) -> storage.Database:
     Return a dictionary which contains filenames and their hash value.
     """
     if data is None:
-        data = read_bytes(conf.DATABASE)
+        data = read_bytes(config.DATABASE)
     try:
         return storage.parse_database(data)
     except (ValueError, KeyError, TypeError) as e:
-        sys.exit(f"Unable to load the database {conf.DATABASE}: {e}")
+        sys.exit(f"Unable to load the database {config.DATABASE}: {e}")
 
 
 def bloom_export():
@@ -152,10 +151,10 @@ def bloom_export():
     BloomFilter object.
     """
     base = load_base()
-    bf = BloomFilter(n=conf.BLOOM_CAPACITY, p=conf.BLOOM_FALSE_POSITIVE_PROBABILITY)
+    bf = BloomFilter(n=config.BLOOM_CAPACITY, p=config.BLOOM_FALSE_POSITIVE_PROBABILITY)
     for sha1 in base["files"].values():
         bf.add(sha1.upper().encode("utf-8"))
-    export_location = os.path.join(conf.BLOOM_LOCATION, "bloomfilter.bf")
+    export_location = os.path.join(config.BLOOM_LOCATION, "bloomfilter.bf")
     with opened_w_error(export_location, "wb") as (f, err):
         if err:
             sys.exit(str(err))
@@ -171,11 +170,11 @@ def cuckoo_export():
     """
     base = load_base()
     cuckoo = CuckooFilter(
-        capacity=conf.CUCKOO_CAPACITY, error_rate=conf.CUCKOO_ERROR_RATE
+        capacity=config.CUCKOO_CAPACITY, error_rate=config.CUCKOO_ERROR_RATE
     )
     for sha1 in base["files"].values():
         cuckoo.insert(sha1.upper().encode("utf-8"))
-    export_location = os.path.join(conf.CUCKOO_LOCATION, "cuckoofilter.cf")
+    export_location = os.path.join(config.CUCKOO_LOCATION, "cuckoofilter.cf")
     with opened_w_error(export_location, "wb") as (f, err):
         if err:
             sys.exit(str(err))

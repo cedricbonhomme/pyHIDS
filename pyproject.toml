@@ -35,7 +35,7 @@ Changelog = "https://github.com/cedricbonhomme/pyHIDS/blob/master/NEWS.md"
 
 
 [project.scripts]
-pyhids = "bin.main:main"
+pyhids = "pyhids.cli:main"
 
 
 [tool.poetry]
@@ -52,12 +52,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
-# "bin" and "conf.py" are needed at run time: they must be in the wheel.
-packages = [
-    { include = "pyhids" },
-    { include = "bin" },
-    { include = "conf.py" },
-]
+packages = [{ include = "pyhids" }]
 include = [
     "README.md",
     "NEWS.md",

@@ -6,8 +6,7 @@ from typing import Any
 
 import pyhashlookup
 
-import conf
-from pyhids import utils
+from pyhids import config, utils
 
 
 def check_result(result: dict[str, Any]) -> tuple[bool | None, dict]:
@@ -35,7 +34,7 @@ def check_result(result: dict[str, Any]) -> tuple[bool | None, dict]:
 
 
 def main():
-    pylookup = pyhashlookup.Hashlookup(root_url=conf.HASHLOOKUP_URL)
+    pylookup = pyhashlookup.Hashlookup(root_url=config.HASHLOOKUP_URL)
     base = utils.load_base()
     hashes = list(base["files"].values())
     result = pylookup.lookup(hashes)

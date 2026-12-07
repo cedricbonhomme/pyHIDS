@@ -9,18 +9,17 @@ import sys
 
 import yara  # type: ignore
 
-import conf
-from pyhids import utils
+from pyhids import config, utils
 
 
 def main():
     pp = pprint.PrettyPrinter(indent=4)
     rule_files = sorted(
-        glob.glob(os.path.join(conf.YARA_RULES, "*.yar"))
-        + glob.glob(os.path.join(conf.YARA_RULES, "*.yara"))
+        glob.glob(os.path.join(config.YARA_RULES, "*.yar"))
+        + glob.glob(os.path.join(config.YARA_RULES, "*.yara"))
     )
     if not rule_files:
-        sys.exit(f"No YARA rules (*.yar, *.yara) found in {conf.YARA_RULES}")
+        sys.exit(f"No YARA rules (*.yar, *.yara) found in {config.YARA_RULES}")
     try:
         # the namespace of each rule is the name of its file
         rules = yara.compile(filepaths={os.path.basename(f): f for f in rule_files})

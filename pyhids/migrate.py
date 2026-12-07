@@ -14,48 +14,47 @@ import sys
 
 import rsa
 
-import conf
-from pyhids import storage, utils
+from pyhids import config, storage, utils
 from pyhids.genBase import sign
 
 
 def _migrate_keys() -> tuple[rsa.PublicKey | None, rsa.PrivateKey | None]:
     public_key = private_key = None
-    if os.path.exists(conf.PUBLIC_KEY):
-        data = utils.read_bytes(conf.PUBLIC_KEY)
+    if os.path.exists(config.PUBLIC_KEY):
+        data = utils.read_bytes(config.PUBLIC_KEY)
         public_key = storage.parse_public_key(data)
         if storage.is_legacy(data):
             storage.write_file_atomic(
-                conf.PUBLIC_KEY, storage.dump_public_key(public_key)
+                config.PUBLIC_KEY, storage.dump_public_key(public_key)
             )
-            print(f"Public key converted: {conf.PUBLIC_KEY}")
-    if os.path.exists(conf.PRIVATE_KEY):
-        data = utils.read_bytes(conf.PRIVATE_KEY)
+            print(f"Public key converted: {config.PUBLIC_KEY}")
+    if os.path.exists(config.PRIVATE_KEY):
+        data = utils.read_bytes(config.PRIVATE_KEY)
         private_key = storage.parse_private_key(data)
         if storage.is_legacy(data):
             storage.write_file_atomic(
-                conf.PRIVATE_KEY, storage.dump_private_key(private_key), mode=0o600
+                config.PRIVATE_KEY, storage.dump_private_key(private_key), mode=0o600
             )
-            print(f"Private key converted: {conf.PRIVATE_KEY}")
+            print(f"Private key converted: {config.PRIVATE_KEY}")
     return public_key, private_key
 
 
 def main() -> int:
     storage.warn_legacy = False
-    data = utils.read_bytes(conf.DATABASE)
+    data = utils.read_bytes(config.DATABASE)
     database_is_legacy = storage.is_legacy(data)
-    signed = os.path.exists(conf.DATABASE_SIG)
+    signed = os.path.exists(config.DATABASE_SIG)
 
     # Check the signature of the legacy database before touching anything.
     if database_is_legacy and signed:
-        if not os.path.exists(conf.PUBLIC_KEY):
+        if not os.path.exists(config.PUBLIC_KEY):
             sys.exit(
-                f"The database is signed but the public key {conf.PUBLIC_KEY} "
+                f"The database is signed but the public key {config.PUBLIC_KEY} "
                 "is missing: unable to verify it before the migration."
             )
-        public_key = storage.parse_public_key(utils.read_bytes(conf.PUBLIC_KEY))
+        public_key = storage.parse_public_key(utils.read_bytes(config.PUBLIC_KEY))
         try:
-            rsa.verify(data, utils.read_bytes(conf.DATABASE_SIG), public_key)
+            rsa.verify(data, utils.read_bytes(config.DATABASE_SIG), public_key)
         except rsa.VerificationError:
             sys.exit("Integrity check of the base of hashes failed: migration aborted.")
         print("Database integrity verified.")
@@ -67,14 +66,14 @@ def main() -> int:
         return 0
 
     serialized_database = storage.dump_database(utils.load_base(data))
-    storage.write_file_atomic(conf.DATABASE, serialized_database)
-    print(f"Database converted: {conf.DATABASE}")
+    storage.write_file_atomic(config.DATABASE, serialized_database)
+    print(f"Database converted: {config.DATABASE}")
 
     if signed:
         if private_key is None:
-            os.unlink(conf.DATABASE_SIG)
+            os.unlink(config.DATABASE_SIG)
             print(
-                f"Warning: the private key {conf.PRIVATE_KEY} is missing, the old "
+                f"Warning: the private key {config.PRIVATE_KEY} is missing, the old "
                 "signature has been removed. Sign the database again.",
                 file=sys.stderr,
             )

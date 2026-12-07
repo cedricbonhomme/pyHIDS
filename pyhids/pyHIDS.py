@@ -16,8 +16,7 @@ from typing import Any, TextIO
 
 import rsa
 
-import conf
-from pyhids import storage, utils
+from pyhids import config, storage, utils
 
 # lock object to protect the log file, the counters and the report
 lock = threading.Lock()
@@ -42,15 +41,15 @@ def alert(message: str) -> None:
     message = utils.printable(message)
     with lock:
         counters["warning"] += 1
-        if conf.MAIL_ENABLED:
+        if config.MAIL_ENABLED:
             report.append(message)
     # pyHIDS log
     log(message, True)
     # reporting alert in syslog
     log_syslog(message)
-    if conf.IRC_ENABLED:
+    if config.IRC_ENABLED:
         # reporting alert via IRC
-        log_irker(conf.IRC_CHANNEL, message)
+        log_irker(config.IRC_CHANNEL, message)
 
 
 def error(message: str) -> None:
@@ -190,13 +189,13 @@ def log_mail(mfrom: str, mto: list[str], message: str) -> None:
     email["Subject"] = "pyHIDS : Alert"
 
     try:
-        with smtplib.SMTP(conf.SMTP_SERVER, timeout=30) as server:
+        with smtplib.SMTP(config.SMTP_SERVER, timeout=30) as server:
             server.ehlo()
             if server.has_extn("starttls"):
                 server.starttls()
                 server.ehlo()
-            if conf.USERNAME:
-                server.login(conf.USERNAME, conf.PASSWORD)
+            if config.USERNAME:
+                server.login(config.USERNAME, config.PASSWORD)
             server.send_message(email)
     except (OSError, smtplib.SMTPException) as e:
         log_syslog(f"Unable to send the email: {e}")
@@ -208,7 +207,7 @@ def log_irker(target: str, message: str) -> None:
     with irker_lock:
         try:
             with socket.create_connection(
-                (conf.IRKER_HOST, conf.IRKER_PORT), timeout=10
+                (config.IRKER_HOST, config.IRKER_PORT), timeout=10
             ) as s:
                 s.sendall(json.dumps(data).encode("utf-8"))
         except OSError as e:
@@ -222,7 +221,7 @@ def load_verified_base() -> storage.Database:
     deserialized, so the database can not be swapped in between.
     """
     print("Verifying the integrity of the base of hashes…")
-    serialized_database = utils.read_bytes(conf.DATABASE)
+    serialized_database = utils.read_bytes(config.DATABASE)
     if not verify_signature(serialized_database):
         log_syslog("Integrity check of the base of hashes failed.")
         sys.exit("Integrity check of the base of hashes failed.")
@@ -232,8 +231,8 @@ def load_verified_base() -> storage.Database:
 
 def verify_signature(serialized_database: bytes) -> bool:
     """Check the signature of the serialized database with the public key."""
-    public_key = storage.parse_public_key(utils.read_bytes(conf.PUBLIC_KEY))
-    signature = utils.read_bytes(conf.DATABASE_SIG)
+    public_key = storage.parse_public_key(utils.read_bytes(config.PUBLIC_KEY))
+    signature = utils.read_bytes(config.DATABASE_SIG)
     try:
         rsa.verify(serialized_database, signature, public_key)
     except rsa.VerificationError:
@@ -253,7 +252,7 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
 
     print("Verifying the integrity of the files…")
     try:
-        _log_file = open(conf.LOGS, "a")
+        _log_file = open(config.LOGS, "a")
     except OSError as e:
         log_syslog(f"There was a problem opening the logs: {e}")
         sys.exit(f"There was a problem opening the logs: {e}")
@@ -312,15 +311,15 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
         _log_file.close()
         _log_file = None
 
-    if conf.MAIL_ENABLED and conf.MAIL_TO:
+    if config.MAIL_ENABLED and config.MAIL_TO:
         footer = "\n\nHave a nice day !\n\n\nThis mail was sent to :\n" + "\n".join(
-            conf.MAIL_TO
+            config.MAIL_TO
         )
         if report:
             # reporting alert via mail
-            log_mail(conf.MAIL_FROM, conf.MAIL_TO, "\n".join(report) + footer)
+            log_mail(config.MAIL_FROM, config.MAIL_TO, "\n".join(report) + footer)
         message = "A system check successfully terminated at " + local_time + "."
-        log_mail(conf.MAIL_FROM, conf.MAIL_TO, message + footer)
+        log_mail(config.MAIL_FROM, config.MAIL_TO, message + footer)
 
     return 1 if counters["warning"] or counters["error"] else 0
 
