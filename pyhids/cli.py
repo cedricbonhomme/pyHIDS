@@ -29,15 +29,14 @@ def main():
 
     # Subparser: gen-keys
     parser_gen_keys = subparsers.add_parser(
-        "gen-keys", help="Generates RSA keys in order to verify the database of hashes."
+        "gen-keys",
+        help="Generates Ed25519 keys in order to sign and verify the database "
+        "of hashes.",
     )
+    # Deprecated: RSA keys are no longer generated. Kept so that existing
+    # scripts still work.
     parser_gen_keys.add_argument(
-        "-s",
-        "--size",
-        dest="nb_bits",
-        default=2048,
-        type=int,
-        help="The number of bits for the RSA keys.",
+        "-s", "--size", dest="nb_bits", type=int, help=argparse.SUPPRESS
     )
 
     # Subparser: gen-base
@@ -149,7 +148,13 @@ def main():
     if arguments.command == "gen-keys":
         from pyhids.genKeys import main as genKeys
 
-        genKeys(arguments.nb_bits)
+        if arguments.nb_bits is not None:
+            print(
+                "Warning: --size is deprecated and ignored (Ed25519 keys have a "
+                "fixed size).",
+                file=sys.stderr,
+            )
+        genKeys()
     elif arguments.command == "gen-base":
         from pyhids.genBase import main as genBase
 

@@ -16,7 +16,7 @@ Python >= 3.11 is required.
   type, permissions (setuid/setgid bits included), owner and group;
 * detects new and removed files in the monitored folders;
 * checks the output of commands (*iptables*, etc.);
-* possibility to use RSA to sign to check the integrity of its database;
+* possibility to sign the database (Ed25519) to check its integrity;
 * alerts are written in the logs of the system;
 * alerts can be sent via email to a list of users;
 * alerts can be sent on IRC channels through the
@@ -58,8 +58,8 @@ keys, logs) are stored in `~/.pyHIDS/var/`.
 ### Usage
 
 ```bash
-$ pyhids gen-keys --size 2048
-Generating 2048 bits RSA keys…
+$ pyhids gen-keys
+Generating Ed25519 keys…
 Dumping Keys
 Done.
 
@@ -78,7 +78,7 @@ Verifying the integrity of the files…
 ```
 
 You can skip the first step (generation of the keys) if you do not want to
-sign the database with the solution provided with pyHIDS (RSA) or if you
+sign the database with the solution provided with pyHIDS (Ed25519) or if you
 do not want to sign the database.
 
 The database is stored in JSON and the keys in PEM format.
@@ -165,6 +165,8 @@ Signing the database in var/database.sig
 ```
 
 If the database is signed, its signature is checked before the conversion.
+The RSA keys are kept (converted to PEM) and still supported. To switch to
+Ed25519 keys, run `pyhids gen-keys` then `pyhids gen-base --sign`.
 
 The migration keeps the existing hashes but can not add the SHA-256 values,
 the metadata of the files (permissions, owner) nor the rules used to detect

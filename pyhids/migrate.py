@@ -3,6 +3,9 @@
 """Convert the database and the RSA keys from the legacy pickle format
 (pyHIDS <= 0.9.6) to JSON and PEM.
 
+The RSA keys are kept (converted to PEM). To switch to Ed25519 keys, run
+"pyhids gen-keys" then "pyhids gen-base --sign".
+
 The hashes are kept as they are: the database is NOT regenerated, so the
 reference state of the system is preserved. If the database is signed, its
 signature is checked before the conversion and the new database is signed
@@ -12,14 +15,12 @@ again, so that a tampered database can not be laundered by the migration.
 import os
 import sys
 
-import rsa
-
 from pyhids import config, storage, utils
 from pyhids.genBase import sign
 
 
-def _migrate_keys() -> tuple[rsa.PublicKey | None, rsa.PrivateKey | None]:
-    public_key = private_key = None
+def _migrate_keys() -> storage.PrivateKey | None:
+    private_key = None
     if os.path.exists(config.PUBLIC_KEY):
         data = utils.read_bytes(config.PUBLIC_KEY)
         public_key = storage.parse_public_key(data)
@@ -36,7 +37,7 @@ def _migrate_keys() -> tuple[rsa.PublicKey | None, rsa.PrivateKey | None]:
                 config.PRIVATE_KEY, storage.dump_private_key(private_key), mode=0o600
             )
             print(f"Private key converted: {config.PRIVATE_KEY}")
-    return public_key, private_key
+    return private_key
 
 
 def main() -> int:
@@ -52,14 +53,12 @@ def main() -> int:
                 f"The database is signed but the public key {config.PUBLIC_KEY} "
                 "is missing: unable to verify it before the migration."
             )
-        public_key = storage.parse_public_key(utils.read_bytes(config.PUBLIC_KEY))
-        try:
-            rsa.verify(data, utils.read_bytes(config.DATABASE_SIG), public_key)
-        except rsa.VerificationError:
+        signature = utils.read_bytes(config.DATABASE_SIG)
+        if not storage.verify(utils.load_public_key(), signature, data):
             sys.exit("Integrity check of the base of hashes failed: migration aborted.")
         print("Database integrity verified.")
 
-    _public_key, private_key = _migrate_keys()
+    private_key = _migrate_keys()
 
     if not database_is_legacy:
         print("The database is already in the new format.")

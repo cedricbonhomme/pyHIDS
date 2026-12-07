@@ -1,19 +1,19 @@
 #! /usr/bin/env python
 
-import rsa
-
 from pyhids import config, storage
 
 
-def main(nb_bits: int = 2048):
-    print("Generating", nb_bits, "bits RSA keys…")
-    pub, priv = rsa.newkeys(nb_bits)
+def main() -> None:
+    print("Generating Ed25519 keys…")
+    private_key = storage.generate_private_key()
 
     print("Dumping Keys")
-    storage.write_file_atomic(config.PUBLIC_KEY, storage.dump_public_key(pub))
+    storage.write_file_atomic(
+        config.PUBLIC_KEY, storage.dump_public_key(private_key.public_key())
+    )
     # The private key must only be readable by its owner.
     storage.write_file_atomic(
-        config.PRIVATE_KEY, storage.dump_private_key(priv), mode=0o600
+        config.PRIVATE_KEY, storage.dump_private_key(private_key), mode=0o600
     )
 
     print("Done.")

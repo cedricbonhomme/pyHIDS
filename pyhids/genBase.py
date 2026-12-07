@@ -2,8 +2,6 @@
 
 import subprocess
 
-import rsa
-
 from pyhids import config, storage, utils
 
 
@@ -68,8 +66,7 @@ def main(sign_database: bool = False):
 def sign(serialized_database: bytes) -> None:
     """Sign the serialized database with the private key."""
     print(f"Signing the database in {config.DATABASE_SIG}")
-    private_key = storage.parse_private_key(utils.read_bytes(config.PRIVATE_KEY))
-    signature = rsa.sign(serialized_database, private_key, "SHA-256")
+    signature = storage.sign(utils.load_private_key(), serialized_database)
     storage.write_file_atomic(config.DATABASE_SIG, signature)
 
 

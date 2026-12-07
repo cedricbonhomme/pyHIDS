@@ -136,6 +136,20 @@ def read_bytes(path: str) -> bytes:
         sys.exit(str(e))
 
 
+def load_public_key() -> storage.PublicKey:
+    try:
+        return storage.parse_public_key(read_bytes(config.PUBLIC_KEY))
+    except ValueError as e:
+        sys.exit(f"Unable to load the public key {config.PUBLIC_KEY}: {e}")
+
+
+def load_private_key() -> storage.PrivateKey:
+    try:
+        return storage.parse_private_key(read_bytes(config.PRIVATE_KEY))
+    except ValueError as e:
+        sys.exit(f"Unable to load the private key {config.PRIVATE_KEY}: {e}")
+
+
 def load_base(data: bytes | None = None) -> storage.Database:
     """Load the database (from the disk, or from the given bytes).
 

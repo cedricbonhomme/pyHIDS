@@ -14,8 +14,6 @@ from concurrent.futures import ThreadPoolExecutor
 from email.mime.text import MIMEText
 from typing import Any, TextIO
 
-import rsa
-
 from pyhids import config, storage, utils
 
 # lock object to protect the log file, the counters and the report
@@ -238,13 +236,8 @@ def load_verified_base() -> storage.Database:
 
 def verify_signature(serialized_database: bytes) -> bool:
     """Check the signature of the serialized database with the public key."""
-    public_key = storage.parse_public_key(utils.read_bytes(config.PUBLIC_KEY))
     signature = utils.read_bytes(config.DATABASE_SIG)
-    try:
-        rsa.verify(serialized_database, signature, public_key)
-    except rsa.VerificationError:
-        return False
-    return True
+    return storage.verify(utils.load_public_key(), signature, serialized_database)
 
 
 def main(check_signature: bool = False, verbose: bool = False) -> int:
