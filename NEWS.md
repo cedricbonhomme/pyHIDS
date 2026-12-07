@@ -83,6 +83,8 @@ short:
 - `pyhids --version`, `--config` and `--help` no longer need a configuration
   file, and no longer exit with an error code.
 - Fixed file and socket descriptor leaks (log file, private key, irker).
+  The private key leak was also reported and fixed by Roland Sugars in
+  [#25](https://github.com/cedricbonhomme/pyHIDS/pull/25). Thanks!
 - Fixed race conditions on the warning/error counters.
 - `gen-base` now reports the number of files really added to the database.
 - Default irker port in the sample configuration is now 6659.
