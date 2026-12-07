@@ -32,6 +32,18 @@ def opened_w_error(filename: str, mode: str = "r"):
             f.close()
 
 
+def printable(text: str) -> str:
+    """Escape the non-printable characters (newlines, escape sequences,
+    undecodable bytes in file names...) so that a crafted file name can
+    neither forge log lines nor break the writing of the logs."""
+    if text.isprintable():
+        return text
+    return "".join(
+        c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
+        for c in text
+    )
+
+
 def search_files(
     motif: str,
     root_path: str,

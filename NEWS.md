@@ -15,6 +15,9 @@
 - The metadata of the files are now checked: type (e.g. a file replaced by a
   symbolic link), permissions (including setuid/setgid bits), owner and group.
 - Removed files are now reported as warnings (instead of errors).
+- Non-printable characters in the messages (e.g. in the name of a new file)
+  are now escaped: a crafted file name can no longer forge lines in the logs,
+  syslog or the emails, nor break the writing of the logs.
 - The database format version is now 3. Databases in format version 2 are
   still read, but without the checks above: regenerate them with
   `pyhids gen-base`.

@@ -39,6 +39,7 @@ def now() -> str:
 
 def alert(message: str) -> None:
     """Report a warning through all the configured channels."""
+    message = utils.printable(message)
     with lock:
         counters["warning"] += 1
         if conf.MAIL_ENABLED:
@@ -53,6 +54,7 @@ def alert(message: str) -> None:
 
 
 def error(message: str) -> None:
+    message = utils.printable(message)
     with lock:
         counters["error"] += 1
     log(message, True)
@@ -159,6 +161,7 @@ def log(message: str, display: bool = False) -> None:
     """
     Print and save the log in the log file.
     """
+    message = utils.printable(message)
     with lock:
         if display:
             print(message)
@@ -173,6 +176,7 @@ def log_syslog(message: str) -> None:
     """
     Write a message in syslog.
     """
+    message = utils.printable(message)
     syslog.syslog("pyHIDS - " + message)
 
 
