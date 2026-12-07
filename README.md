@@ -203,6 +203,40 @@ After each system check, pyHIDS sends a report to the administrators.
 In the case of an attacker who has deleted the cron line, for example.
 
 
+### Releasing
+
+Releases are published to [PyPI](https://pypi.org/project/pyHIDS/) from a
+local machine with Poetry.
+
+One-time setup: create an API token on PyPI limited to the *pyHIDS* project
+(Account settings → API tokens), then store it (in the system keyring when
+one is available):
+
+```bash
+$ poetry config pypi-token.pypi <token>
+```
+
+For each release:
+
+```bash
+# 1. Set the version in pyproject.toml and the release date in NEWS.md.
+$ poetry version 0.10.0
+# 2. Commit and create an annotated tag (use -s instead of -a to sign it).
+$ git commit -am "chg: [RELEASE] 0.10.0"
+$ git tag -a v0.10.0 -m "Release 0.10.0 (YYYY-MM-DD)"
+# 3. Build from a clean tree and check the wheel.
+$ rm -rf dist/ && poetry build
+$ python -m zipfile -l dist/pyhids-0.10.0-py3-none-any.whl
+# 4. Publish, then push the commit and the tag.
+$ poetry publish
+$ git push && git push --tags
+```
+
+A version can never be uploaded twice to PyPI. To try the procedure first,
+use TestPyPI (`poetry config repositories.testpypi https://test.pypi.org/legacy/`
+then `poetry publish -r testpypi`, with a TestPyPI token).
+
+
 ### License
 
 [pyHIDS](https://github.com/cedricbonhomme/pyHIDS) is under
