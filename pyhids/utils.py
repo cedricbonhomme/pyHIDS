@@ -5,6 +5,7 @@ import re
 import stat
 import subprocess
 import sys
+from collections.abc import Callable
 from contextlib import contextmanager
 from typing import Any
 
@@ -31,21 +32,28 @@ def opened_w_error(filename: str, mode: str = "r"):
             f.close()
 
 
-def search_files(motif: str, root_path: str) -> list[str]:
+def search_files(
+    motif: str,
+    root_path: str,
+    on_error: Callable[[OSError], None] | None = None,
+) -> tuple[list[str], list[str]]:
     """
-    Return a list of files.
+    Search for names containing 'motif' in a folder (recursively).
 
-    Search for file names containing 'motif' that
-    aren't symbolic links.
+    Return two lists: the regular files and the symbolic links (to files or
+    to folders; symbolic links to folders are not followed). Folders which
+    can not be read are passed to on_error.
     """
     regex = re.compile(motif)
-    result = []
-    for path, _dirs, files in os.walk(root_path):
-        for f in files:
-            full_path = os.path.join(path, f)
-            if regex.search(f) and not os.path.islink(full_path):
-                result.append(full_path)
-    return result
+    files: list[str] = []
+    links: list[str] = []
+    for path, dirs, names in os.walk(root_path, onerror=on_error):
+        for name in names + [d for d in dirs if os.path.islink(os.path.join(path, d))]:
+            if not regex.search(name):
+                continue
+            full_path = os.path.join(path, name)
+            (links if os.path.islink(full_path) else files).append(full_path)
+    return files, links
 
 
 def file_metadata(path: str) -> dict[str, Any]:

@@ -9,6 +9,9 @@
   the folders of the rules and reports the files which are not in the
   database. The rules are stored (and signed) with the database, so removing
   a rule from the configuration file does not hide a new file.
+- Symbolic links in the monitored folders are now recorded (with their
+  target) and checked: new, removed or retargeted symbolic links are
+  reported. Folders which can not be read are reported as errors.
 - The metadata of the files are now checked: type (e.g. a file replaced by a
   symbolic link), permissions (including setuid/setgid bits), owner and group.
 - Removed files are now reported as warnings (instead of errors).

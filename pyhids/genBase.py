@@ -18,8 +18,13 @@ def main(sign_database: bool = False):
     list_of_files = list(conf.SPECIFIC_FILES_TO_SCAN)
 
     # adding the folders with rules to scan :
+    links = []
     for pattern, folder in conf.FOLDER_RULES:
-        list_of_files.extend(utils.search_files(pattern, folder))
+        files, folder_links = utils.search_files(
+            pattern, folder, on_error=lambda e: print(e.filename, ":", e)
+        )
+        list_of_files.extend(files)
+        links.extend(folder_links)
 
     print("Generating database…")
     # Compute the hash values of each files
@@ -30,6 +35,13 @@ def main(sign_database: bool = False):
             database["metadata"][a_file] = metadata
         except OSError as e:
             print(a_file, ":", e)
+
+    # Symbolic links found by the rules: only their metadata (target)
+    for link in dict.fromkeys(links):
+        try:
+            database["metadata"][link] = utils.file_metadata(link)
+        except OSError as e:
+            print(link, ":", e)
 
     # Compute the hash values of each commands
     for command in conf.COMMANDS:
@@ -42,6 +54,10 @@ def main(sign_database: bool = False):
     storage.write_file_atomic(conf.DATABASE, serialized_database)
 
     print(len(database["files"]), "files in the database.")
+    print(
+        len(database["metadata"]) - len(database["files"]),
+        "symbolic links in the database.",
+    )
     print(len(database["commands"]), "commands in the database.")
 
     if sign_database:

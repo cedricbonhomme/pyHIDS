@@ -29,7 +29,8 @@ warn_legacy = True
 # - "files": {path: sha1}
 # - "commands": {(arg0, arg1, ...): sha1}
 # - "metadata": {path: {"mode": int, "uid": int, "gid": int[, "link": str]}}
-#   (empty for databases generated before the format version 3)
+#   (empty for databases generated before the format version 3). Symbolic
+#   links found by the rules are only in "metadata" (they have no hash).
 # - "rules": [(pattern, folder), ...] used to build the database, or None
 #   if unknown (databases generated before the format version 3)
 Database = dict[str, Any]
@@ -145,6 +146,11 @@ def parse_database(data: bytes) -> Database:
     version = document.get("version")
     if version not in SUPPORTED_DATABASE_VERSIONS:
         raise ValueError(f"unsupported database format version: {version!r}")
+    if version >= 3:
+        # these fields enable security checks: they must not silently vanish
+        for key in ("metadata", "rules"):
+            if not isinstance(document.get(key), dict if key == "metadata" else list):
+                raise ValueError(f"invalid or missing {key!r} in the database")
     rules = document.get("rules")
     return {
         "files": dict(document["files"]),

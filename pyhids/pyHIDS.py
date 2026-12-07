@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import json
+import os
 import smtplib
 import socket
 import subprocess
@@ -59,13 +60,16 @@ def error(message: str) -> None:
 
 def compare_file_hash(
     target_file: str,
-    expected_hash: str,
+    expected_hash: str | None,
     expected_metadata: dict[str, Any] | None = None,
     verbose: bool = False,
 ):
     """
     Compare the hash value and the metadata (type, permissions, owner)
     of the target file with the expected values.
+
+    expected_hash is None for the symbolic links found by the rules: only
+    their metadata (including their target) are checked.
     """
     try:
         current_metadata = utils.file_metadata(target_file)
@@ -87,15 +91,16 @@ def compare_file_hash(
                 + "."
             )
 
-    try:
-        hashed_data = utils.hash_file(target_file)
-    except OSError as e:
-        error(f"{now()} [error] {target_file} can not be read: {e}")
-        return
+    if expected_hash is not None:
+        try:
+            hashed_data = utils.hash_file(target_file)
+        except OSError as e:
+            error(f"{now()} [error] {target_file} can not be read: {e}")
+            return
 
-    if hashed_data != expected_hash:
-        ok = False
-        alert(f"{now()} [warning] {target_file} changed.")
+        if hashed_data != expected_hash:
+            ok = False
+            alert(f"{now()} [warning] {target_file} changed.")
 
     if ok:
         # no changes, just write a notice in the log file
@@ -112,10 +117,25 @@ def check_new_files(base: storage.Database) -> None:
             True,
         )
         return
+
+    def on_error(e: OSError) -> None:
+        error(f"{now()} [error] {e.filename} can not be read: {e}")
+
     for pattern, folder in base["rules"]:
-        for path in utils.search_files(pattern, folder):
+        files, links = utils.search_files(pattern, folder, on_error=on_error)
+        for path in files:
             if path not in base["files"]:
                 alert(f"{now()} [warning] {path} is a new file.")
+        for path in links:
+            if path not in base["metadata"]:
+                try:
+                    target = os.readlink(path)
+                except OSError:
+                    target = "?"
+                alert(
+                    f"{now()} [warning] {path} is a new symbolic link "
+                    f"(to {target})."
+                )
 
 
 def compare_command_hash(
@@ -259,6 +279,14 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
                         verbose,
                     )
                 )
+            # Check the symbolic links found by the rules (metadata only)
+            for link, expected_metadata in base["metadata"].items():
+                if link not in base["files"]:
+                    futures.append(
+                        executor.submit(
+                            compare_file_hash, link, None, expected_metadata, verbose
+                        )
+                    )
             # Check the integrity of commands output
             for command, expected_hash in base["commands"].items():
                 futures.append(
