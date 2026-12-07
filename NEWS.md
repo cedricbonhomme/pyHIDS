@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+### Security
+
+- The database is now stored as JSON and the RSA keys in PEM format instead
+  of `pickle`, which allowed code execution through a forged database or key.
+  Legacy files are still read with a restricted unpickler (only plain data
+  and the RSA key classes are accepted).
+- New `pyhids migrate` command to convert legacy files. The hashes are kept
+  and the signature is checked before the conversion.
+- Database, keys and signature are written atomically.
+
 ### Changes
 
 - `pyhids run` now returns exit code 1 when warnings or errors are raised

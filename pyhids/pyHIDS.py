@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 
 import json
-import pickle
 import smtplib
 import socket
 import subprocess
@@ -17,7 +16,7 @@ from typing import TextIO
 import rsa
 
 import conf
-from pyhids import utils
+from pyhids import storage, utils
 
 # lock object to protect the log file, the counters and the report
 lock = threading.Lock()
@@ -151,30 +150,30 @@ def log_irker(target: str, message: str) -> None:
             sys.stderr.write(f"irkerd: write to server failed: {e!r}\n")
 
 
-def load_verified_base() -> dict[str, dict]:
+def load_verified_base() -> storage.Database:
     """Load the database after checking its signature.
 
     The bytes which are verified are the very same bytes which are
     deserialized, so the database can not be swapped in between.
     """
     print("Verifying the integrity of the base of hashes…")
-    try:
-        with open(conf.PUBLIC_KEY, "rb") as public_key_dump:
-            public_key = pickle.load(public_key_dump)
-        with open(conf.DATABASE_SIG, "rb") as signature_file:
-            signature = signature_file.read()
-        with open(conf.DATABASE, "rb") as msgfile:
-            serialized_database = msgfile.read()
-    except OSError as e:
-        sys.exit(str(e))
-
-    try:
-        rsa.verify(serialized_database, signature, public_key)
-    except rsa.VerificationError:
+    serialized_database = utils.read_bytes(conf.DATABASE)
+    if not verify_signature(serialized_database):
         log_syslog("Integrity check of the base of hashes failed.")
         sys.exit("Integrity check of the base of hashes failed.")
     print("Database integrity verified.")
-    return pickle.loads(serialized_database)
+    return utils.load_base(serialized_database)
+
+
+def verify_signature(serialized_database: bytes) -> bool:
+    """Check the signature of the serialized database with the public key."""
+    public_key = storage.parse_public_key(utils.read_bytes(conf.PUBLIC_KEY))
+    signature = utils.read_bytes(conf.DATABASE_SIG)
+    try:
+        rsa.verify(serialized_database, signature, public_key)
+    except rsa.VerificationError:
+        return False
+    return True
 
 
 def main(check_signature: bool = False, verbose: bool = False) -> int:

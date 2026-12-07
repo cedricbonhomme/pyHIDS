@@ -1,14 +1,13 @@
 #! /usr/bin/env python
 
 import os
-import pickle
 import re
 import subprocess
 
 import rsa
 
 import conf
-from pyhids import utils
+from pyhids import storage, utils
 
 
 def search_files(motif: str, root_path: str) -> list[str]:
@@ -29,7 +28,7 @@ def search_files(motif: str, root_path: str) -> list[str]:
 
 
 def main(sign_database: bool = False):
-    database: dict[str, dict] = {"files": {}, "commands": {}}
+    database: storage.Database = {"files": {}, "commands": {}}
 
     # load the specific files to scan (copy: the configuration must not be modified)
     list_of_files = list(conf.SPECIFIC_FILES_TO_SCAN)
@@ -53,25 +52,22 @@ def main(sign_database: bool = False):
         except (OSError, subprocess.TimeoutExpired) as e:
             print(" ".join(command), ":", e)
 
-    with open(conf.DATABASE, "wb") as serialized_database:
-        pickle.dump(database, serialized_database)
+    serialized_database = storage.dump_database(database)
+    storage.write_file_atomic(conf.DATABASE, serialized_database)
 
     print(len(database["files"]), "files in the database.")
     print(len(database["commands"]), "commands in the database.")
 
     if sign_database:
-        print(f"Signing the database in {conf.DATABASE_SIG}")
-        # Loads the private key
-        with open(conf.PRIVATE_KEY, "rb") as private_key_dump:
-            private_key = pickle.load(private_key_dump)
+        sign(serialized_database)
 
-        # Sign the database of hash
-        with open(conf.DATABASE, "rb") as msgfile:
-            signature = rsa.sign(msgfile.read(), private_key, "SHA-256")
 
-        # Writes the signature in a file.
-        with open(conf.DATABASE_SIG, "wb") as signature_file:
-            signature_file.write(signature)
+def sign(serialized_database: bytes) -> None:
+    """Sign the serialized database with the private key."""
+    print(f"Signing the database in {conf.DATABASE_SIG}")
+    private_key = storage.parse_private_key(utils.read_bytes(conf.PRIVATE_KEY))
+    signature = rsa.sign(serialized_database, private_key, "SHA-256")
+    storage.write_file_atomic(conf.DATABASE_SIG, signature)
 
 
 if __name__ == "__main__":

@@ -59,6 +59,7 @@ Done.
 $ pyhids gen-base --sign
 Generating database…
 2427 files in the database.
+1 commands in the database.
 
 $ pyhids run --check-signature
 Verifying the integrity of the base of hashes…
@@ -72,6 +73,10 @@ Verifying the integrity of the files…
 You can skip the first step (generation of the keys) if you do not want to
 sign the database with the solution provided with pyHIDS (RSA) or if you
 do not want to sign the database.
+
+The database is stored in JSON and the keys in PEM format.
+
+`pyhids run` exits with the code 1 if a warning or an error is raised.
 
 Change a monitored file and relaunch the program:
 
@@ -132,6 +137,24 @@ $ journalctl --since="1 minute ago"
 ```bash
 $ tail -f /var/log/syslog
 ```
+
+
+### Upgrading from pyHIDS 0.9.6 or older
+
+Older versions stored the database and the RSA keys with `pickle`. They are
+still read, but with a restricted loader, and a warning is displayed. Convert
+them without regenerating the database (so the reference hashes are kept):
+
+```bash
+$ pyhids migrate
+Database integrity verified.
+Public key converted: var/pyhids_rsa.pub
+Private key converted: var/pyhids_rsa
+Database converted: var/database
+Signing the database in var/database.sig
+```
+
+If the database is signed, its signature is checked before the conversion.
 
 
 ### Other features

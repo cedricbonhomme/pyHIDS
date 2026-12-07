@@ -20,7 +20,7 @@ def main(return_format: str = "json", pythonify: bool = False) -> None:
         sys.exit(f"Unable to instantiate PyMISP object:\n{e}")
 
     base = utils.load_base()
-    values = {
+    values: dict[str, str | int] = {
         f"value{i}": sha1 for i, sha1 in enumerate(base["files"].values(), start=1)
     }
 

@@ -52,6 +52,13 @@ def main():
         help="Specify if the database must be signed.",
     )
 
+    # Subparser: migrate
+    subparsers.add_parser(
+        "migrate",
+        help="Converts the database and the keys from the legacy pickle format "
+        "(pyHIDS <= 0.9.6) to JSON and PEM.",
+    )
+
     # Subparser: run
     parser_run = subparsers.add_parser(
         "run", help="Executes pyHIDS in order to verify the integrity of the files."
@@ -149,6 +156,10 @@ def main():
         from pyhids.genBase import main as genBase
 
         genBase(arguments.sign)
+    elif arguments.command == "migrate":
+        from pyhids.migrate import main as migrate
+
+        return migrate()
     elif arguments.command == "run":
         from pyhids.pyHIDS import main as run
 

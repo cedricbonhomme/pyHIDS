@@ -9,6 +9,7 @@ from cuckoo.filter import CuckooFilter  # type: ignore
 from flor import BloomFilter  # type: ignore
 
 import conf
+from pyhids import storage
 
 # Maximum time (in seconds) a monitored command is allowed to run.
 COMMAND_TIMEOUT = 60
@@ -53,15 +54,26 @@ def hash_command_output(command: tuple[str, ...]) -> str:
     return hashlib.sha1(proc.stdout).hexdigest()
 
 
-def load_base() -> dict[str, dict]:
-    """Load the database.
+def read_bytes(path: str) -> bytes:
+    """Read a whole file, exit with a message if it can not be read."""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        sys.exit(str(e))
+
+
+def load_base(data: bytes | None = None) -> storage.Database:
+    """Load the database (from the disk, or from the given bytes).
 
     Return a dictionary which contains filenames and their hash value.
     """
-    with opened_w_error(conf.DATABASE, "rb") as (serialized_database, err):
-        if err or serialized_database is None:
-            sys.exit(str(err))
-        return pickle.load(serialized_database)
+    if data is None:
+        data = read_bytes(conf.DATABASE)
+    try:
+        return storage.parse_database(data)
+    except (ValueError, KeyError, TypeError) as e:
+        sys.exit(f"Unable to load the database {conf.DATABASE}: {e}")
 
 
 def bloom_export():
