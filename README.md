@@ -6,7 +6,7 @@
 [HIDS](https://en.wikipedia.org/wiki/Host-based_intrusion_detection_system)
 (host-based intrusion detection system) for verifying the integrity of a system.
 
-It is recommended to use Python >= 3.11.
+Python >= 3.11 is required.
 
 
 ### Features

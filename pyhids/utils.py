@@ -1,6 +1,5 @@
 import pickle
 from contextlib import contextmanager
-from typing import Dict
 
 from cuckoo.filter import CuckooFilter  # type: ignore
 from flor import BloomFilter  # type: ignore
@@ -21,7 +20,7 @@ def opened_w_error(filename: str, mode: str = "r"):
             f.close()
 
 
-def load_base() -> Dict[str, Dict[str, str]]:
+def load_base() -> dict[str, dict[str, str]]:
     """Load the database.
 
     Return a dictionnary wich contains filenames and theirs hash value.

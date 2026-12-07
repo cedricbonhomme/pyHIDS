@@ -5,7 +5,7 @@ import os
 import pickle
 import re
 import subprocess
-from typing import BinaryIO, Dict
+from typing import BinaryIO
 
 import rsa
 
@@ -56,7 +56,7 @@ def hash_file(target_file):
 
 
 def main(sign_database=False):
-    database: Dict[str, Dict[str, str]] = {}
+    database: dict[str, dict[str, str]] = {}
     database["files"] = {}
     database["commands"] = {}
 
