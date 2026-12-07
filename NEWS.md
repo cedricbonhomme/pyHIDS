@@ -1,7 +1,7 @@
 # pyHIDS project news
 
 
-## 0.10.0 (unreleased)
+## 0.10.0 (2026-12-07)
 
 ### Upgrade notes
 

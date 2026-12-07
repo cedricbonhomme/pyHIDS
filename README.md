@@ -41,7 +41,8 @@ $ pipx install pyHIDS
 ```
 
 Then create a configuration file, for example `~/.pyHIDS/conf.cfg`, from
-[the example](./conf.cfg-sample), make it readable only by you (it may contain
+[the example](./conf.cfg-sample) (available in the repository and in the
+source archive on PyPI), make it readable only by you (it may contain
 passwords), and tell pyHIDS where it is:
 
 ```bash

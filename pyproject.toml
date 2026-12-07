@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "pyHIDS"
-version = "0.9.6"
+version = "0.10.0"
 description = "A host-based intrusion detection system."
 authors = [
     {name = "Cédric Bonhomme", email = "cedric@cedricbonhomme.org"}
@@ -57,6 +57,7 @@ include = [
     "README.md",
     "NEWS.md",
     "COPYING",
+    "conf.cfg-sample",
 ]
 
 
