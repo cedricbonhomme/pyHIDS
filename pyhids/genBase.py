@@ -30,7 +30,9 @@ def main(sign_database: bool = False):
     for a_file in dict.fromkeys(list_of_files):  # removes duplicates, keeps order
         try:
             metadata = utils.file_metadata(a_file)
-            database["files"][a_file] = utils.hash_file(a_file)
+            database["files"][a_file], database["sha256"][a_file] = utils.hash_file(
+                a_file
+            )
             database["metadata"][a_file] = metadata
         except OSError as e:
             print(a_file, ":", e)

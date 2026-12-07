@@ -11,7 +11,8 @@ Python >= 3.11 is required.
 
 ### Features
 
-* checks the integrity of system's files with a list of rules: content,
+* checks the integrity of system's files with a list of rules: content
+  (SHA-1 and SHA-256),
   type, permissions (setuid/setgid bits included), owner and group;
 * detects new and removed files in the monitored folders;
 * checks the output of commands (*iptables*, etc.);
@@ -165,8 +166,9 @@ Signing the database in var/database.sig
 
 If the database is signed, its signature is checked before the conversion.
 
-The migration keeps the existing hashes but can not add the metadata of the
-files (permissions, owner) nor the rules used to detect new files, since they
+The migration keeps the existing hashes but can not add the SHA-256 values,
+the metadata of the files (permissions, owner) nor the rules used to detect
+new files, since they
 must come from a trusted state of the system. Once you are confident the
 system is sane, regenerate the database with `pyhids gen-base --sign` to
 enable these checks.

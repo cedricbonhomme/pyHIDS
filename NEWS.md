@@ -18,6 +18,9 @@
 - Non-printable characters in the messages (e.g. in the name of a new file)
   are now escaped: a crafted file name can no longer forge lines in the logs,
   syslog or the emails, nor break the writing of the logs.
+- The files are now also hashed with SHA-256, and compared with both SHA-1 and
+  SHA-256 (SHA-1 is kept for Hashlookup, MISP, Pandora and the exports). The
+  output of the commands is hashed with SHA-256.
 - The database format version is now 3. Databases in format version 2 are
   still read, but without the checks above: regenerate them with
   `pyhids gen-base`.

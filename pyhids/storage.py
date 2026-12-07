@@ -26,8 +26,12 @@ SUPPORTED_DATABASE_VERSIONS = (2, 3)
 warn_legacy = True
 
 # In memory, a database is a dictionary with the keys:
-# - "files": {path: sha1}
-# - "commands": {(arg0, arg1, ...): sha1}
+# - "files": {path: sha1} (SHA-1 is kept for Hashlookup, MISP, Pandora and
+#   the exports)
+# - "sha256": {path: sha256} (empty for databases generated before the
+#   format version 3)
+# - "commands": {(arg0, arg1, ...): hex digest of the output}
+# - "commands_algorithm": "sha256" or "sha1" (before the format version 3)
 # - "metadata": {path: {"mode": int, "uid": int, "gid": int[, "link": str]}}
 #   (empty for databases generated before the format version 3). Symbolic
 #   links found by the rules are only in "metadata" (they have no hash).
@@ -37,7 +41,14 @@ Database = dict[str, Any]
 
 
 def new_database() -> Database:
-    return {"files": {}, "commands": {}, "metadata": {}, "rules": []}
+    return {
+        "files": {},
+        "sha256": {},
+        "commands": {},
+        "commands_algorithm": "sha256",
+        "metadata": {},
+        "rules": [],
+    }
 
 
 class LegacyFormatError(ValueError):
@@ -112,9 +123,12 @@ def dump_database(database: Database) -> bytes:
     document = {
         "version": DATABASE_FORMAT_VERSION,
         "files": database["files"],
+        "sha256": database["sha256"],
         "commands": {
-            shlex.join(command): sha1 for command, sha1 in database["commands"].items()
+            shlex.join(command): digest
+            for command, digest in database["commands"].items()
         },
+        "commands_algorithm": database["commands_algorithm"],
         "metadata": database["metadata"],
         "rules": (
             None
@@ -134,10 +148,12 @@ def parse_database(data: bytes) -> Database:
             raise LegacyFormatError("the legacy database is not a dictionary")
         return {
             "files": dict(database.get("files", {})),
+            "sha256": {},
             "commands": {
                 tuple(command): sha1
                 for command, sha1 in database.get("commands", {}).items()
             },
+            "commands_algorithm": "sha1",
             "metadata": {},
             "rules": None,
         }
@@ -147,17 +163,29 @@ def parse_database(data: bytes) -> Database:
     if version not in SUPPORTED_DATABASE_VERSIONS:
         raise ValueError(f"unsupported database format version: {version!r}")
     if version >= 3:
-        # these fields enable security checks: they must not silently vanish
-        for key in ("metadata", "rules"):
-            if not isinstance(document.get(key), dict if key == "metadata" else list):
+        # These fields enable security checks: they must not silently vanish.
+        # ("rules" is null in a database migrated from the pickle format.)
+        expected_types: dict[str, type | tuple[type, ...]] = {
+            "sha256": dict,
+            "metadata": dict,
+            "rules": (list, type(None)),
+            "commands_algorithm": str,
+        }
+        for key, expected_type in expected_types.items():
+            if key not in document or not isinstance(document[key], expected_type):
                 raise ValueError(f"invalid or missing {key!r} in the database")
+    commands_algorithm = document.get("commands_algorithm", "sha1")
+    if commands_algorithm not in ("sha1", "sha256"):
+        raise ValueError(f"unsupported algorithm: {commands_algorithm!r}")
     rules = document.get("rules")
     return {
         "files": dict(document["files"]),
+        "sha256": dict(document.get("sha256", {})),
         "commands": {
-            tuple(shlex.split(command)): sha1
-            for command, sha1 in document["commands"].items()
+            tuple(shlex.split(command)): digest
+            for command, digest in document["commands"].items()
         },
+        "commands_algorithm": commands_algorithm,
         "metadata": dict(document.get("metadata", {})),
         "rules": None if rules is None else [tuple(rule) for rule in rules],
     }

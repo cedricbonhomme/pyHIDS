@@ -62,6 +62,7 @@ def error(message: str) -> None:
 def compare_file_hash(
     target_file: str,
     expected_hash: str | None,
+    expected_sha256: str | None = None,
     expected_metadata: dict[str, Any] | None = None,
     verbose: bool = False,
 ):
@@ -69,8 +70,9 @@ def compare_file_hash(
     Compare the hash value and the metadata (type, permissions, owner)
     of the target file with the expected values.
 
-    expected_hash is None for the symbolic links found by the rules: only
-    their metadata (including their target) are checked.
+    expected_hash (SHA-1) is None for the symbolic links found by the rules:
+    only their metadata (including their target) are checked. expected_sha256
+    is None for the databases generated before the format version 3.
     """
     try:
         current_metadata = utils.file_metadata(target_file)
@@ -94,12 +96,14 @@ def compare_file_hash(
 
     if expected_hash is not None:
         try:
-            hashed_data = utils.hash_file(target_file)
+            sha1, sha256 = utils.hash_file(target_file)
         except OSError as e:
             error(f"{now()} [error] {target_file} can not be read: {e}")
             return
 
-        if hashed_data != expected_hash:
+        if sha1 != expected_hash or (
+            expected_sha256 is not None and sha256 != expected_sha256
+        ):
             ok = False
             alert(f"{now()} [warning] {target_file} changed.")
 
@@ -140,11 +144,14 @@ def check_new_files(base: storage.Database) -> None:
 
 
 def compare_command_hash(
-    command: tuple[str, ...], expected_hash: str, verbose: bool = False
+    command: tuple[str, ...],
+    expected_hash: str,
+    algorithm: str = "sha256",
+    verbose: bool = False,
 ):
     command_line = " ".join(command)
     try:
-        hashed_data = utils.hash_command_output(command)
+        hashed_data = utils.hash_command_output(command, algorithm)
     except (OSError, subprocess.TimeoutExpired) as e:
         error(f"{now()} [error] {command_line} can not be executed: {e}")
         return
@@ -260,6 +267,13 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
     try:
         log(f"{now()} HIDS starting.")
 
+        if not base["sha256"]:
+            log(
+                f"{now()} [notice] the database has no SHA-256 values: the files "
+                "are only compared with SHA-1. Regenerate the database with "
+                "'pyhids gen-base'.",
+                True,
+            )
         if not base["metadata"]:
             log(
                 f"{now()} [notice] the database has no metadata: permissions and "
@@ -278,6 +292,7 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
                         compare_file_hash,
                         file,
                         expected_hash,
+                        base["sha256"].get(file),
                         base["metadata"].get(file),
                         verbose,
                     )
@@ -287,14 +302,23 @@ def main(check_signature: bool = False, verbose: bool = False) -> int:
                 if link not in base["files"]:
                     futures.append(
                         executor.submit(
-                            compare_file_hash, link, None, expected_metadata, verbose
+                            compare_file_hash,
+                            link,
+                            None,
+                            None,
+                            expected_metadata,
+                            verbose,
                         )
                     )
             # Check the integrity of commands output
             for command, expected_hash in base["commands"].items():
                 futures.append(
                     executor.submit(
-                        compare_command_hash, command, expected_hash, verbose
+                        compare_command_hash,
+                        command,
+                        expected_hash,
+                        base["commands_algorithm"],
+                        verbose,
                     )
                 )
 

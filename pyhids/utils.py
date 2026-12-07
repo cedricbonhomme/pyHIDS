@@ -97,17 +97,21 @@ def describe_metadata_changes(
     return changes
 
 
-def hash_file(path: str) -> str:
-    """Return the SHA-1 hex digest of a file, read in chunks.
+def hash_file(path: str) -> tuple[str, str]:
+    """Return the SHA-1 and SHA-256 hex digests of a file, read once, in chunks.
 
     Raises OSError if the file can not be read.
     """
+    sha1, sha256 = hashlib.sha1(), hashlib.sha256()
     with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha1").hexdigest()
+        while chunk := f.read(1024 * 1024):
+            sha1.update(chunk)
+            sha256.update(chunk)
+    return sha1.hexdigest(), sha256.hexdigest()
 
 
-def hash_command_output(command: tuple[str, ...]) -> str:
-    """Run a command (without a shell) and return the SHA-1 hex digest
+def hash_command_output(command: tuple[str, ...], algorithm: str = "sha256") -> str:
+    """Run a command (without a shell) and return the hex digest
     of its combined stdout/stderr output.
 
     Raises OSError if the command can not be executed and
@@ -120,7 +124,7 @@ def hash_command_output(command: tuple[str, ...]) -> str:
         timeout=COMMAND_TIMEOUT,
         check=False,
     )
-    return hashlib.sha1(proc.stdout).hexdigest()
+    return hashlib.new(algorithm, proc.stdout).hexdigest()
 
 
 def read_bytes(path: str) -> bytes:
