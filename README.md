@@ -13,7 +13,7 @@ Python >= 3.11 is required.
 
 * checks the integrity of system's files with a list of rules;
 * checks the output of commands (*iptables*, etc.);
-* possibity to use RSA to sign to check the integrity of its database;
+* possibility to use RSA to sign to check the integrity of its database;
 * alerts are written in the logs of the system;
 * alerts can be sent via email to a list of users;
 * alerts can be sent on IRC channels through the

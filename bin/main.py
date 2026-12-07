@@ -2,15 +2,13 @@
 
 import argparse
 import os
+import sys
 
-from pyhids import get_version, utils
-from pyhids.genBase import main as genBase
-from pyhids.genKeys import main as genKeys
-from pyhids.hashlookup import main as hashlookup
-from pyhids.misp import main as misp
-from pyhids.pandora import main as pandora
-from pyhids.pyHIDS import main as run
-from pyhids.yara_ext import main as yara
+from pyhids import get_version
+
+# The sub-command modules are imported lazily (see below) because they load
+# the configuration file at import time. This way "--version", "--config" and
+# "--help" work even when no configuration file is available.
 
 
 def main():
@@ -40,7 +38,6 @@ def main():
         "--size",
         dest="nb_bits",
         default=2048,
-        required=True,
         type=int,
         help="The number of bits for the RSA keys.",
     )
@@ -134,38 +131,59 @@ def main():
     arguments = parser.parse_args()
 
     if arguments.version:
-        return get_version()
+        print(get_version())
+        return 0
     elif arguments.config:
-        return os.environ.get(
-            "PYHIDS_CONFIG",
-            "No config file or 'PYHIDS_CONFIG' environment variable not set.",
-        )
+        config_path = os.environ.get("PYHIDS_CONFIG")
+        if config_path is None:
+            print("No config file or 'PYHIDS_CONFIG' environment variable not set.")
+            return 1
+        print(config_path)
+        return 0
 
     if arguments.command == "gen-keys":
+        from pyhids.genKeys import main as genKeys
+
         genKeys(arguments.nb_bits)
     elif arguments.command == "gen-base":
+        from pyhids.genBase import main as genBase
+
         genBase(arguments.sign)
     elif arguments.command == "run":
-        run(arguments.check_signature, arguments.verbose)
+        from pyhids.pyHIDS import main as run
+
+        return run(arguments.check_signature, arguments.verbose)
     elif arguments.command == "hashlookup":
+        from pyhids.hashlookup import main as hashlookup
+
         hashlookup()
     elif arguments.command == "pandora":
+        from pyhids.pandora import main as pandora
+
         pandora()
     elif arguments.command == "misp":
+        from pyhids.misp import main as misp
+
         misp(return_format=arguments.return_format, pythonify=arguments.pythonify)
     elif arguments.command == "yara":
+        from pyhids.yara_ext import main as yara
+
         yara()
     elif arguments.command == "export":
+        from pyhids import utils
+
+        if not (arguments.bloom_filter or arguments.cuckoo_filter):
+            parser_export.error("specify --bloom-filter and/or --cuckoo-filter.")
         if arguments.bloom_filter:
             utils.bloom_export()
-        elif arguments.cuckoo_filter:
+        if arguments.cuckoo_filter:
             utils.cuckoo_export()
-        else:
-            return "Unknown export format."
     else:
-        return "Unknown arguments or options.\nFor help type:\n\tpyhids --help"
+        parser.print_help()
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
     # Point of entry in execution mode
-    main()
+    sys.exit(main())

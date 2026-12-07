@@ -1,10 +1,17 @@
+import hashlib
+import os
 import pickle
+import subprocess
+import sys
 from contextlib import contextmanager
 
 from cuckoo.filter import CuckooFilter  # type: ignore
 from flor import BloomFilter  # type: ignore
 
 import conf
+
+# Maximum time (in seconds) a monitored command is allowed to run.
+COMMAND_TIMEOUT = 60
 
 
 @contextmanager
@@ -20,19 +27,41 @@ def opened_w_error(filename: str, mode: str = "r"):
             f.close()
 
 
-def load_base() -> dict[str, dict[str, str]]:
+def hash_file(path: str) -> str:
+    """Return the SHA-1 hex digest of a file, read in chunks.
+
+    Raises OSError if the file can not be read.
+    """
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha1").hexdigest()
+
+
+def hash_command_output(command: tuple[str, ...]) -> str:
+    """Run a command (without a shell) and return the SHA-1 hex digest
+    of its combined stdout/stderr output.
+
+    Raises OSError if the command can not be executed and
+    subprocess.TimeoutExpired if it takes too long.
+    """
+    proc = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=COMMAND_TIMEOUT,
+        check=False,
+    )
+    return hashlib.sha1(proc.stdout).hexdigest()
+
+
+def load_base() -> dict[str, dict]:
     """Load the database.
 
-    Return a dictionnary wich contains filenames and theirs hash value.
+    Return a dictionary which contains filenames and their hash value.
     """
-    database = None
     with opened_w_error(conf.DATABASE, "rb") as (serialized_database, err):
         if err or serialized_database is None:
-            print(str(err))
-            exit(1)
-        else:
-            database = pickle.load(serialized_database)
-    return database
+            sys.exit(str(err))
+        return pickle.load(serialized_database)
 
 
 def bloom_export():
@@ -44,13 +73,11 @@ def bloom_export():
     bf = BloomFilter(n=conf.BLOOM_CAPACITY, p=conf.BLOOM_FALSE_POSITIVE_PROBABILITY)
     for sha1 in base["files"].values():
         bf.add(sha1.upper().encode("utf-8"))
-    export_location = conf.BLOOM_LOCATION + "bloomfilter.bf"
+    export_location = os.path.join(conf.BLOOM_LOCATION, "bloomfilter.bf")
     with opened_w_error(export_location, "wb") as (f, err):
         if err:
-            print(str(err))
-            exit(1)
-        else:
-            bf.write(f)
+            sys.exit(str(err))
+        bf.write(f)
     print(f"Bloom filter generated and stored: {export_location}")
     return bf
 
@@ -66,9 +93,10 @@ def cuckoo_export():
     )
     for sha1 in base["files"].values():
         cuckoo.insert(sha1.upper().encode("utf-8"))
-    export_location = conf.CUCKOO_LOCATION + "cuckoofilter.cf"
-    serialized_cuckoo = open(export_location, "wb")
-    pickle.dump(cuckoo, serialized_cuckoo)
-    serialized_cuckoo.close()
+    export_location = os.path.join(conf.CUCKOO_LOCATION, "cuckoofilter.cf")
+    with opened_w_error(export_location, "wb") as (f, err):
+        if err:
+            sys.exit(str(err))
+        pickle.dump(cuckoo, f)
     print(f"Cuckoo filter generated and stored: {export_location}")
     return cuckoo

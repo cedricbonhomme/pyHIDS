@@ -48,7 +48,7 @@ def get_version() -> str:
         version = ""
     if not version:
         try:
-            version = "v" + importlib.metadata.version("pyhids")  # type: ignore
+            version = "v" + importlib.metadata.version("pyhids")
         except PackageNotFoundError:
             version = ""
     return version

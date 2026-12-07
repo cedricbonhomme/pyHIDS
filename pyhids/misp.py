@@ -3,6 +3,7 @@
 """Query a MISP server in order to verify the hashes of the files."""
 
 import logging
+import sys
 
 from pymisp import PyMISP
 
@@ -11,39 +12,24 @@ from pyhids import utils
 
 logging.getLogger("pymisp").setLevel(logging.CRITICAL)
 
-misp_url = conf.MISP_URL
-misp_key = conf.MISP_KEY
-misp_verifycert = True
-relative_path = "attributes/restSearch"
-# body = {
-#     # "org": "CIRCL",
-#     "returnFormat": "json",
-#     "type": "filename|sha1",
-# }
-
 
 def main(return_format: str = "json", pythonify: bool = False) -> None:
     try:
-        misp = PyMISP(misp_url, misp_key, misp_verifycert)
+        misp = PyMISP(conf.MISP_URL, conf.MISP_KEY, conf.MISP_VERIFY_CERT)
     except Exception as e:
-        print("Unable to instantiate PyMISP object:")
-        print(str(e))
-        exit(1)
+        sys.exit(f"Unable to instantiate PyMISP object:\n{e}")
 
-    values = {}
     base = utils.load_base()
-    i = 0
-    for _path, sha1 in list(base["files"].items()):
-        i += 1
-        # filename = os.path.basename(_path)
-        values[f"value{i}"] = sha1
+    values = {
+        f"value{i}": sha1 for i, sha1 in enumerate(base["files"].values(), start=1)
+    }
 
     result = misp.search(
         controller="attributes",
         value=values,
         pythonify=pythonify,
         return_format=return_format,
-    )  # type: ignore
+    )
 
     if result:
         print(result)

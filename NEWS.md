@@ -1,6 +1,34 @@
 # pyHIDS project news
 
 
+## Unreleased
+
+### Changes
+
+- `pyhids run` now returns exit code 1 when warnings or errors are raised
+  (useful for cron jobs and monitoring).
+- Files and commands are checked with a bounded thread pool instead of one
+  thread per file.
+- Files are hashed in chunks instead of being fully loaded in memory.
+- Monitored commands are parsed with `shlex` and have a 60 seconds timeout.
+- All YARA rule files (`*.yar` and `*.yara`) of the rules folder are now used.
+- Emails are sent with STARTTLS when the server supports it, to several
+  recipients (comma-separated `mail_to`).
+- New optional `verify_cert` option in the `[misp]` section.
+- The private RSA key is now created with 0600 permissions.
+
+### Fix
+
+- `pyhids --version`, `--config` and `--help` no longer need a configuration
+  file, and no longer exit with an error code.
+- The database signature is now verified on the very same bytes which are
+  loaded.
+- Fixed file and socket descriptor leaks (log file, private key, irker).
+- Fixed race conditions on the warning/error counters.
+- `gen-base` now reports the number of files really added to the database.
+- Default irker port in the sample configuration is now 6659.
+
+
 ## 0.9.6 (2025-02-17)
 
 ### Changes

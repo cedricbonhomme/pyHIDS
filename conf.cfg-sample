@@ -9,6 +9,7 @@ password = <password>
 [misp]
 root_url = https://misppriv.circl.lu/
 key = <key>
+verify_cert = 1
 [yara]
 rules = var/yara/
 [bloom]
@@ -23,11 +24,11 @@ error_rate = 0.000001
 enabled = 0
 channel = irc://irc.libera.chat/#testpyHIDS
 host = localhost
-port = 6697
+port = 6659
 [email]
 enabled = 0
 mail_from = pyHIDS@no-reply.com
-mail_to = you_address
+mail_to = your_address, another_address
 smtp = SMTP_server
 username = your_username
 password = your_password

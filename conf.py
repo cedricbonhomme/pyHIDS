@@ -4,33 +4,36 @@
 
 import configparser
 import os
+import shlex
 
 # load the configuration
 config = configparser.ConfigParser()
+CONFIG_FILE = os.environ.get("PYHIDS_CONFIG", "./conf.cfg")
 try:
-    f = open(os.environ.get("PYHIDS_CONFIG", "./conf.cfg"))
-    config.read_file(f)
-except Exception as exc:
-    raise Exception("No configuration file provided.") from exc
-finally:
-    if not config:
-        raise Exception("No configuration file provided.")
+    with open(CONFIG_FILE) as f:
+        config.read_file(f)
+except OSError as exc:
+    raise SystemExit(f"Unable to read the configuration file {CONFIG_FILE!r}: {exc}")
 
 BASE_PATH = os.path.abspath(".")
 PATH = config.get("main", "path")
 if not PATH:
     PATH = os.path.join(BASE_PATH, "var")
-if not os.path.exists(PATH):
-    os.makedirs(PATH)
+os.makedirs(PATH, exist_ok=True)
 
-IRC_ENABLED = bool(config.getint("irc", "enabled"))
+IRC_ENABLED = config.getboolean("irc", "enabled")
 IRC_CHANNEL = config.get("irc", "channel")
 IRKER_HOST = config.get("irc", "host")
-IRKER_PORT = int(config.get("irc", "port"))
+IRKER_PORT = config.getint("irc", "port")
 
-MAIL_ENABLED = bool(config.getint("email", "enabled"))
+MAIL_ENABLED = config.getboolean("email", "enabled")
 MAIL_FROM = config.get("email", "mail_from")
-MAIL_TO = [config.get("email", "mail_to")]
+# one or several recipients, separated by commas
+MAIL_TO = [
+    address.strip()
+    for address in config.get("email", "mail_to").split(",")
+    if address.strip()
+]
 SMTP_SERVER = config.get("email", "smtp")
 USERNAME = config.get("email", "username")
 PASSWORD = config.get("email", "password")
@@ -43,24 +46,22 @@ PANDORA_PASSWORD = config.get("pandora", "password")
 
 MISP_URL = config.get("misp", "root_url")
 MISP_KEY = config.get("misp", "key")
+MISP_VERIFY_CERT = config.getboolean("misp", "verify_cert", fallback=True)
 
 YARA_RULES = config.get("yara", "rules")
-if not os.path.exists(YARA_RULES):
-    os.makedirs(YARA_RULES)
+os.makedirs(YARA_RULES, exist_ok=True)
 
 BLOOM_LOCATION = config.get("bloom", "location")
 BLOOM_CAPACITY = config.getint("bloom", "capacity")
 BLOOM_FALSE_POSITIVE_PROBABILITY = config.getfloat(
     "bloom", "false_positive_probability"
 )
-if not os.path.exists(BLOOM_LOCATION):
-    os.makedirs(BLOOM_LOCATION)
+os.makedirs(BLOOM_LOCATION, exist_ok=True)
 
 CUCKOO_LOCATION = config.get("cuckoo", "location")
 CUCKOO_CAPACITY = config.getint("cuckoo", "capacity")
 CUCKOO_ERROR_RATE = config.getfloat("cuckoo", "error_rate")
-if not os.path.exists(CUCKOO_LOCATION):
-    os.makedirs(CUCKOO_LOCATION)
+os.makedirs(CUCKOO_LOCATION, exist_ok=True)
 
 # address of the log file :
 LOGS = os.path.join(PATH, "log")
@@ -75,17 +76,18 @@ PUBLIC_KEY = os.path.join(PATH, "pyhids_rsa.pub")
 
 
 # specific files to scan :
-SPECIFIC_FILES_TO_SCAN: list[str] = []
-for _, current_file in config.items("files"):
-    SPECIFIC_FILES_TO_SCAN.append(current_file)
+SPECIFIC_FILES_TO_SCAN: list[str] = [
+    current_file for _, current_file in config.items("files")
+]
 
-# rules to scan folders :
-FOLDER_RULES: list[tuple] = []
+# rules to scan folders: "<regular expression> <folder>"
+# The folder is the last element, so the pattern may contain spaces.
+FOLDER_RULES: list[tuple[str, str]] = []
 for _, rule in config.items("rules"):
-    pattern, folfer = rule.split(" ")
-    FOLDER_RULES.append((pattern, folfer))
+    pattern, folder = rule.rsplit(maxsplit=1)
+    FOLDER_RULES.append((pattern, folder))
 
-# Output of commands :
-COMMANDS: list[tuple] = []
-for _, command in config.items("commands"):
-    COMMANDS.append(tuple(command.split(" ")))
+# Output of commands (parsed like a shell would, but never run via a shell):
+COMMANDS: list[tuple[str, ...]] = [
+    tuple(shlex.split(command)) for _, command in config.items("commands")
+]

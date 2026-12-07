@@ -1,99 +1,63 @@
 #! /usr/bin/env python
 
-import hashlib
 import os
 import pickle
 import re
 import subprocess
-from typing import BinaryIO
 
 import rsa
 
 import conf
+from pyhids import utils
 
 
-def search_files(motif, root_path):
+def search_files(motif: str, root_path: str) -> list[str]:
     """
     Return a list of files.
 
     Search for file names containing 'motif' that
     aren't symbolic links.
     """
+    regex = re.compile(motif)
     result = []
-    w = os.walk(root_path)
-    for path, _dirs, files in w:
+    for path, _dirs, files in os.walk(root_path):
         for f in files:
-            if re.compile(motif).search(f):
-                # if not a symbolic link
-                if not os.path.islink(os.path.join(path, f)):
-                    result.append(os.path.join(path, f))
+            full_path = os.path.join(path, f)
+            if regex.search(f) and not os.path.islink(full_path):
+                result.append(full_path)
     return result
 
 
-def hash_file(target_file):
-    """
-    Hash the file given in parameter.
-    """
-    sha1_hash = hashlib.sha1()
-    hashed_data = None
-    data = None
+def main(sign_database: bool = False):
+    database: dict[str, dict] = {"files": {}, "commands": {}}
 
-    # Handle the errors that may happen
-    try:
-        opened_file: BinaryIO = open(target_file, "rb")
-        data = opened_file.read()
-        opened_file.close()
-    except Exception as e:
-        # The specified file does not exist,
-        # remove from the list.
-        print(target_file, ":", e)
-
-    if data is not None:
-        sha1_hash.update(data)
-        hashed_data = sha1_hash.hexdigest()
-
-    return hashed_data
-
-
-def main(sign_database=False):
-    database: dict[str, dict[str, str]] = {}
-    database["files"] = {}
-    database["commands"] = {}
-
-    # load the specific files to scan
-    list_of_files = conf.SPECIFIC_FILES_TO_SCAN
+    # load the specific files to scan (copy: the configuration must not be modified)
+    list_of_files = list(conf.SPECIFIC_FILES_TO_SCAN)
 
     # adding the folders with rules to scan :
-    for rules in conf.FOLDER_RULES:
-        list_of_files.extend(search_files(rules[0], rules[1]))
-    number_of_files_to_scan = len(list_of_files)
+    for pattern, folder in conf.FOLDER_RULES:
+        list_of_files.extend(search_files(pattern, folder))
 
     print("Generating database…")
     # Compute the hash values of each files
-    for a_file in list_of_files:
-        hash_value = hash_file(a_file)
-        if hash_value is not None:
-            database["files"][a_file] = hash_value
+    for a_file in dict.fromkeys(list_of_files):  # removes duplicates, keeps order
+        try:
+            database["files"][a_file] = utils.hash_file(a_file)
+        except OSError as e:
+            print(a_file, ":", e)
 
     # Compute the hash values of each commands
     for command in conf.COMMANDS:
         try:
-            proc = subprocess.Popen(
-                (command), stderr=subprocess.STDOUT, stdout=subprocess.PIPE
-            )
-        except FileNotFoundError:
-            continue
-        command_output = proc.stdout.read()
-        sha1_hash = hashlib.sha1()
-        sha1_hash.update(command_output)
-        hashed_data = sha1_hash.hexdigest()
-        database["commands"][command] = hashed_data
+            database["commands"][command] = utils.hash_command_output(command)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(" ".join(command), ":", e)
 
-    serialized_database = open(conf.DATABASE, "wb")
-    pickle.dump(database, serialized_database)
-    serialized_database.close()
+    with open(conf.DATABASE, "wb") as serialized_database:
+        pickle.dump(database, serialized_database)
 
-    print(number_of_files_to_scan, "files in the database.")
+    print(len(database["files"]), "files in the database.")
+    print(len(database["commands"]), "commands in the database.")
 
     if sign_database:
         print(f"Signing the database in {conf.DATABASE_SIG}")
@@ -103,7 +67,7 @@ def main(sign_database=False):
 
         # Sign the database of hash
         with open(conf.DATABASE, "rb") as msgfile:
-            signature = rsa.sign(msgfile, private_key, "SHA-256")
+            signature = rsa.sign(msgfile.read(), private_key, "SHA-256")
 
         # Writes the signature in a file.
         with open(conf.DATABASE_SIG, "wb") as signature_file:

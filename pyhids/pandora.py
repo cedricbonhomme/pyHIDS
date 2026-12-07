@@ -2,6 +2,8 @@
 
 """Query a Pandora server in order to verify the hashes of the files."""
 
+import sys
+
 import pypandora
 
 import conf
@@ -11,15 +13,13 @@ from pyhids import utils
 def main() -> None:
     base = utils.load_base()
     pandora = pypandora.PyPandora(root_url=conf.PANDORA_URL)
-    api_key = pandora.get_apikey(conf.PANDORA_USERNAME, conf.PANDORA_PASSWORD)
     try:
+        api_key = pandora.get_apikey(conf.PANDORA_USERNAME, conf.PANDORA_PASSWORD)
         pandora.init_apikey(
             conf.PANDORA_USERNAME, conf.PANDORA_PASSWORD, api_key["authkey"]
         )
     except Exception as e:
-        print("Unable to initialize the API key:")
-        print(e)
-        exit(1)
+        sys.exit(f"Unable to initialize the API key:\n{e}")
     alerts, hashes = [], list(base["files"].values())
     for hash_value in hashes:
         result = pandora.search(hash_value)
