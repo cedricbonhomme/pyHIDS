@@ -1,45 +1,70 @@
+# pyHIDS configuration file.
+# Relative paths are relative to the folder of this file. "~" is expanded.
+# This file may contain passwords: make it readable only by you (chmod 600).
+
 [main]
+# Folder of the database, the keys, the signature and the log file.
 path = var/
+
 [hashlookup]
 root_url = https://hashlookup.circl.lu/
+
 [pandora]
 root_url = https://pandora.circl.lu/
 username = <username>
 password = <password>
+
 [misp]
 root_url = https://misppriv.circl.lu/
 key = <key>
 verify_cert = 1
+
 [yara]
+# Folder of the YARA rules (*.yar and *.yara files).
 rules = var/yara/
+
 [bloom]
 location = var/bloom/
 capacity = 100000
 false_positive_probability = 0.001
+
 [cuckoo]
 location = var/cuckoo/
 capacity = 1000000
 error_rate = 0.000001
+
 [irc]
+# Alerts are sent through irkerd (https://gitlab.com/esr/irker).
 enabled = 0
 channel = irc://irc.libera.chat/#testpyHIDS
 host = localhost
 port = 6659
+
 [email]
 enabled = 0
 mail_from = pyHIDS@no-reply.com
+# One or several recipients, separated by commas.
 mail_to = your_address, another_address
 smtp = SMTP_server
+# Leave username empty if the SMTP server does not require authentication.
+# STARTTLS is used when the server supports it.
 username = your_username
 password = your_password
+
 [files]
+# Files to monitor (any name can be used as key).
 file1 = /etc/crontab
 file2 = /boot/grub/grub.cfg
 file3 = /etc/shadow
 file4 = /etc/networks
+
 [rules]
+# <regular expression on the file names> <folder (scanned recursively)>
+# New files and symbolic links matching a rule are reported by "pyhids run".
 rule1 = conf$ /etc
 rule2 = list /etc/apt
 rule3 = .* /bin
+
 [commands]
+# Commands whose output must not change (run without a shell).
 iptables = /sbin/iptables -L

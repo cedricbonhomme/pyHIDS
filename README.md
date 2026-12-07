@@ -12,9 +12,10 @@ Python >= 3.11 is required.
 ### Features
 
 * checks the integrity of system's files with a list of rules: content
-  (SHA-1 and SHA-256),
-  type, permissions (setuid/setgid bits included), owner and group;
-* detects new and removed files in the monitored folders;
+  (SHA-1 and SHA-256), type, permissions (setuid/setgid bits included), owner
+  and group;
+* detects new, removed and modified files and symbolic links in the monitored
+  folders;
 * checks the output of commands (*iptables*, etc.);
 * possibility to sign the database (Ed25519) to check its integrity;
 * alerts are written in the logs of the system;
@@ -37,10 +38,19 @@ You can use [pipx](https://pypa.github.io/pipx).
 
 ```bash
 $ pipx install pyHIDS
+```
+
+Then create a configuration file, for example `~/.pyHIDS/conf.cfg`, from
+[the example](./conf.cfg-sample), make it readable only by you (it may contain
+passwords), and tell pyHIDS where it is:
+
+```bash
+$ mkdir -p ~/.pyHIDS
+$ cp conf.cfg-sample ~/.pyHIDS/conf.cfg
+$ chmod 600 ~/.pyHIDS/conf.cfg
 $ export PYHIDS_CONFIG=~/.pyHIDS/conf.cfg
 ```
 
-[An example](./conf.cfg-sample) of configuration file is available.
 With this file you can configure:
 
 - the integration with Hashlookup, Pandora, MISP and YARA;
@@ -66,6 +76,7 @@ Done.
 $ pyhids gen-base --sign
 Generating database…
 2427 files in the database.
+312 symbolic links in the database.
 1 commands in the database.
 
 $ pyhids run --check-signature
@@ -97,8 +108,8 @@ Verifying the integrity of the files…
 ```
 
 The program warns that the file has changed. When this happens, a warning is
-generated in the logs of the system and an email is sent to the
-administrator. If no change is detected, only the log file is updated.
+written in the logs of the system (syslog) and, if enabled, sent by email and
+on IRC. If no change is detected, only the log file is updated.
 
 Log file generated:
 
@@ -151,29 +162,40 @@ $ tail -f /var/log/syslog
 
 ### Upgrading from pyHIDS 0.9.6 or older
 
-Older versions stored the database and the RSA keys with `pickle`. They are
-still read, but with a restricted loader, and a warning is displayed. Convert
-them without regenerating the database (so the reference hashes are kept):
+1. **Check where your data are.** Relative paths of the configuration file
+   (such as `path = var/`) are now relative to the folder of the configuration
+   file, not to the current folder. Move your existing `var` folder next to
+   your configuration file, or set an absolute `path`.
 
-```bash
-$ pyhids migrate
-Database integrity verified.
-Public key converted: var/pyhids_rsa.pub
-Private key converted: var/pyhids_rsa
-Database converted: var/database
-Signing the database in var/database.sig
-```
+2. **Convert the database and the keys.** Older versions stored them with
+   `pickle`. They are still read (with a restricted loader, and a warning),
+   but convert them. The reference hashes are kept and, if the database is
+   signed, its signature is checked before the conversion:
 
-If the database is signed, its signature is checked before the conversion.
-The RSA keys are kept (converted to PEM) and still supported. To switch to
-Ed25519 keys, run `pyhids gen-keys` then `pyhids gen-base --sign`.
+   ```bash
+   $ pyhids migrate
+   Database integrity verified.
+   Public key converted: /home/user/.pyHIDS/var/pyhids_rsa.pub
+   Private key converted: /home/user/.pyHIDS/var/pyhids_rsa
+   Database converted: /home/user/.pyHIDS/var/database
+   Signing the database in /home/user/.pyHIDS/var/database.sig
+   ```
 
-The migration keeps the existing hashes but can not add the SHA-256 values,
-the metadata of the files (permissions, owner) nor the rules used to detect
-new files, since they
-must come from a trusted state of the system. Once you are confident the
-system is sane, regenerate the database with `pyhids gen-base --sign` to
-enable these checks.
+3. **Regenerate the database** once you are confident the system is sane. The
+   migration can not add the SHA-256 values, the metadata of the files
+   (permissions, owner) nor the rules used to detect new files, since they must
+   come from a trusted state of the system. Until then, `pyhids run` displays a
+   notice and these checks are skipped.
+
+   ```bash
+   $ pyhids gen-base --sign
+   ```
+
+4. **Optionally, switch to Ed25519 keys.** RSA keys are still supported. To
+   use Ed25519 keys, run `pyhids gen-keys` then `pyhids gen-base --sign`.
+
+5. **Check your cron jobs:** `pyhids run` now exits with the code 1 when a
+   warning or an error is raised (see [Automatic execution](#automatic-execution)).
 
 
 ### Other features
@@ -181,6 +203,8 @@ enable these checks.
 #### Checks with external tools
 
 Check for known malicious files with Hashlookup, Pandora, MISP or YARA.
+Hashlookup, Pandora and MISP are queried with the hashes of **all** the
+monitored files: use servers you trust (or your own instances).
 
 ```bash
 $ pyhids hashlookup
@@ -211,15 +235,36 @@ In your shell enter the command:
 $ crontab -e
 ```
 
-Add the following line to check the integrity of the system every fifty
-minutes:
+Add the following lines to check the integrity of the system every fifty
+minutes. Cron does not load your shell environment: set `PYHIDS_CONFIG` and
+use the full path of `pyhids` (given by `which pyhids`):
 
 ```bash
-*/50 * * * * pyhids run
+PYHIDS_CONFIG=/home/user/.pyHIDS/conf.cfg
+*/50 * * * * /home/user/.local/bin/pyhids run --check-signature
 ```
 
-After each system check, pyHIDS sends a report to the administrators.
-In the case of an attacker who has deleted the cron line, for example.
+`pyhids run` exits with the code 1 when a warning or an error is raised, so
+cron (or your monitoring) can react to it.
+
+When the email notifications are enabled, pyHIDS sends a report after each
+system check, even when nothing changed: if these reports stop, the checks
+are no longer running (an attacker may have deleted the cron line, for
+example).
+
+
+### Security considerations
+
+- **Keep the private key away from the monitored system.** An attacker who
+  gains root access can read the private key, regenerate the database and
+  sign it again. Generate and sign the database on a trusted machine (or
+  move the private key away after signing): only the public key is needed by
+  `pyhids run --check-signature`.
+- **The signature does not prevent replays.** An attacker can put back an
+  older database together with its valid signature. Keep a copy of the
+  database (or of its hash) outside of the monitored system to compare.
+- **Protect the configuration file**: it may contain the SMTP, MISP and
+  Pandora credentials (`chmod 600`).
 
 
 ### Releasing
@@ -261,4 +306,4 @@ then `poetry publish -r testpypi`, with a TestPyPI token).
 [pyHIDS](https://github.com/cedricbonhomme/pyHIDS) is under
 [GPLv3](http://www.gnu.org/licenses/gpl-3.0.txt) license.
 
-Copyright (C) 2010-2025 [Cédric Bonhomme](https://www.cedricbonhomme.org)
+Copyright (C) 2010-2026 [Cédric Bonhomme](https://www.cedricbonhomme.org)
